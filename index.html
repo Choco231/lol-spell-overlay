@@ -890,6 +890,17 @@
     }
 
     function bindControls() {
+      const blockRightMouseEvent = event => {
+        if (event.button !== 2) return;
+        const closeMenuTrigger = !state.rightClickLocked && event.target.closest("#rightClickLock");
+        if (closeMenuTrigger) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      };
+      ["pointerdown", "pointerup", "mousedown", "mouseup", "auxclick"].forEach(type => {
+        document.addEventListener(type, blockRightMouseEvent, true);
+      });
+
       document.addEventListener("contextmenu", event => {
         event.preventDefault();
         if (!state.rightClickLocked && event.target.closest("#rightClickLock")) {
