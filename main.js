@@ -4,11 +4,16 @@ const { app, BrowserWindow, globalShortcut, ipcMain, screen } = require("electro
 
 let mainWindow;
 let dragOffset = null;
+let windowStateSaveTimer = null;
 const logPath = path.join(__dirname, "overlay-debug.log");
 const userDataPath = path.join(__dirname, ".overlay-user-data");
 const syncConfigPath = path.join(__dirname, "sync-client-config.json");
 const DEFAULT_WIDTH = 140;
 const DEFAULT_HEIGHT = 272;
+const WINDOW_STATE_SAVE_DELAY_MS = 150;
+const windowStateDirectory = process.env.LOL_SPELL_OVERLAY_WINDOW_STATE_DIR
+  || path.join(process.env.LOCALAPPDATA || app.getPath("appData"), "lol-spell-overlay");
+const windowStatePath = path.join(windowStateDirectory, "window-state.json");
 
 fs.mkdirSync(userDataPath, { recursive: true });
 app.setPath("userData", userDataPath);
@@ -21,15 +26,77 @@ function log(message) {
   fs.appendFileSync(logPath, `${new Date().toISOString()} ${message}\n`);
 }
 
+function defaultWindowPosition() {
+  const { x, y, width } = screen.getPrimaryDisplay().workArea;
+  return {
+    x: x + Math.max(0, width - DEFAULT_WIDTH - 20),
+    y: y + 40
+  };
+}
+
+function isWindowPositionVisible(position) {
+  const minimumVisibleSize = 32;
+  return screen.getAllDisplays().some(({ workArea }) => {
+    const overlapWidth = Math.min(position.x + DEFAULT_WIDTH, workArea.x + workArea.width)
+      - Math.max(position.x, workArea.x);
+    const overlapHeight = Math.min(position.y + DEFAULT_HEIGHT, workArea.y + workArea.height)
+      - Math.max(position.y, workArea.y);
+    return overlapWidth >= minimumVisibleSize && overlapHeight >= minimumVisibleSize;
+  });
+}
+
+function loadWindowPosition() {
+  const fallback = defaultWindowPosition();
+  try {
+    if (!fs.existsSync(windowStatePath)) return fallback;
+    const saved = JSON.parse(fs.readFileSync(windowStatePath, "utf8"));
+    const position = {
+      x: Math.round(Number(saved.x)),
+      y: Math.round(Number(saved.y))
+    };
+    return Number.isFinite(position.x) && Number.isFinite(position.y) && isWindowPositionVisible(position)
+      ? position
+      : fallback;
+  } catch (error) {
+    log(`window state read failed: ${error.stack || error}`);
+    return fallback;
+  }
+}
+
+function writeWindowPosition() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    const [x, y] = mainWindow.getPosition();
+    fs.mkdirSync(windowStateDirectory, { recursive: true });
+    fs.writeFileSync(windowStatePath, JSON.stringify({ x, y }), "utf8");
+  } catch (error) {
+    log(`window state write failed: ${error.stack || error}`);
+  }
+}
+
+function scheduleWindowPositionSave() {
+  clearTimeout(windowStateSaveTimer);
+  windowStateSaveTimer = setTimeout(() => {
+    windowStateSaveTimer = null;
+    writeWindowPosition();
+  }, WINDOW_STATE_SAVE_DELAY_MS);
+}
+
+function flushWindowPosition() {
+  clearTimeout(windowStateSaveTimer);
+  windowStateSaveTimer = null;
+  writeWindowPosition();
+}
+
 function createWindow() {
   log("createWindow");
-  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  const position = loadWindowPosition();
 
   mainWindow = new BrowserWindow({
     width: DEFAULT_WIDTH,
     height: DEFAULT_HEIGHT,
-    x: Math.max(0, width - DEFAULT_WIDTH - 20),
-    y: 40,
+    x: position.x,
+    y: position.y,
     frame: false,
     transparent: true,
     resizable: false,
@@ -49,8 +116,12 @@ function createWindow() {
 
   mainWindow.setAlwaysOnTop(true, "screen-saver");
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  mainWindow.on("move", scheduleWindowPositionSave);
+  mainWindow.on("close", flushWindowPosition);
   mainWindow.on("closed", () => {
     log("window closed");
+    clearTimeout(windowStateSaveTimer);
+    windowStateSaveTimer = null;
     dragOffset = null;
     mainWindow = null;
   });
@@ -79,6 +150,7 @@ app.whenReady().then(() => {
 });
 
 app.on("will-quit", () => {
+  flushWindowPosition();
   log("will quit");
   globalShortcut.unregisterAll();
 });
