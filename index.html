@@ -358,6 +358,30 @@
       box-shadow: 0 1px 3px rgba(0, 0, 0, .75);
     }
 
+    .right-click-lock {
+      width: 22px;
+      height: 20px;
+      min-height: 20px;
+      flex: 0 0 22px;
+      margin-left: auto;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-color: rgba(255, 255, 255, .14);
+      background: rgba(0, 0, 0, .34);
+      color: rgba(255, 255, 255, .78);
+      font-size: 12px;
+      line-height: 1;
+      -webkit-app-region: no-drag;
+    }
+
+    .right-click-lock.locked {
+      border-color: rgba(255, 209, 102, .72);
+      background: rgba(255, 209, 102, .14);
+      color: #ffd166;
+    }
+
     .compact .actions {
       gap: 0;
       flex-wrap: nowrap;
@@ -580,6 +604,39 @@
       display: none;
     }
 
+    .close-menu {
+      position: fixed;
+      top: 22px;
+      right: 2px;
+      display: none;
+      z-index: 30;
+      padding: 3px;
+      border: 1px solid rgba(255, 255, 255, .16);
+      border-radius: 5px;
+      background: rgba(2, 6, 13, .96);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .55);
+      -webkit-app-region: no-drag;
+    }
+
+    .close-menu.open {
+      display: block;
+    }
+
+    .close-menu button {
+      min-width: 48px;
+      min-height: 24px;
+      padding: 0 7px;
+      border: 0;
+      border-radius: 3px;
+      background: transparent;
+      color: rgba(255, 255, 255, .82);
+      font-size: 11px;
+    }
+
+    .close-menu button:hover {
+      background: rgba(255, 255, 255, .1);
+    }
+
     @media (max-width: 640px) {
       body { padding: 8px; }
       .topbar { align-items: flex-start; }
@@ -631,6 +688,7 @@
       <div class="opacity-control">
         <input type="range" id="topOpacity" min="45" max="100" value="78" title="투명도">
       </div>
+      <button class="right-click-lock" id="rightClickLock" type="button" title="우클릭 사용 중 · 더블클릭해서 잠금" aria-pressed="false">🔓</button>
     </header>
 
     <section class="panel">
@@ -653,6 +711,10 @@
       </div>
       <div class="spell-picker" id="spellPicker"></div>
     </div>
+  </div>
+
+  <div class="close-menu" id="closeMenu" aria-hidden="true">
+    <button id="closeMenuItem" type="button">닫기</button>
   </div>
 
   <script>
@@ -695,7 +757,8 @@
       spells: FALLBACK_SPELLS,
       slots: DEFAULTS.map(pair => pair.map(id => ({ id, startedAt: 0, duration: 0 }))),
       mods: DEFAULT_MODS.map(mod => ({ ...mod })),
-      picker: null
+      picker: null,
+      rightClickLocked: false
     };
 
     const sync = {
@@ -714,13 +777,18 @@
     const board = document.querySelector("#board");
     const modal = document.querySelector("#modal");
     const spellPicker = document.querySelector("#spellPicker");
+    const rightClickLock = document.querySelector("#rightClickLock");
+    const closeMenu = document.querySelector("#closeMenu");
     const isElectron = Boolean(window.overlayAPI);
+    let closeMenuTimer = null;
+    let pickerTimer = null;
 
     init();
 
     async function init() {
       if (isElectron) document.body.classList.add("electron");
       loadSavedState();
+      updateRightClickLockButton();
       await initSync();
       await loadDdragonSpells();
       renderPicker();
@@ -822,6 +890,26 @@
     }
 
     function bindControls() {
+      document.addEventListener("contextmenu", event => {
+        event.preventDefault();
+        if (state.rightClickLocked) {
+          closeCloseMenu();
+          closePicker();
+          return;
+        }
+        if (event.target.closest("#rightClickLock")) {
+          openCloseMenu();
+        } else {
+          closeCloseMenu();
+        }
+      });
+
+      rightClickLock.addEventListener("dblclick", toggleRightClickLock);
+      document.querySelector("#closeMenuItem").addEventListener("click", () => window.overlayAPI?.close());
+      document.addEventListener("pointerdown", event => {
+        if (!event.target.closest("#closeMenu") && !event.target.closest("#rightClickLock")) closeCloseMenu();
+      });
+
       document.querySelector("#seedBtn").addEventListener("click", () => {
         state.slots = POPULAR.map(pair => pair.map(id => ({ id, startedAt: 0, duration: 0 })));
         saveState();
@@ -940,7 +1028,7 @@
       }, { passive: false });
       el.querySelector(".icon").addEventListener("contextmenu", event => {
         event.preventDefault();
-        if (fixedSpell) return;
+        if (state.rightClickLocked || fixedSpell) return;
         openPicker(rowIndex, slotIndex);
       });
       el.querySelector(".mini")?.addEventListener("click", () => openPicker(rowIndex, slotIndex));
@@ -971,16 +1059,53 @@
 
     function openPicker(rowIndex, slotIndex) {
       if (rowIndex === 1 && slotIndex === 1) return;
+      clearTimeout(pickerTimer);
       state.picker = [rowIndex, slotIndex];
       renderPicker();
       modal.classList.add("open");
       modal.setAttribute("aria-hidden", "false");
+      pickerTimer = setTimeout(closePicker, 5000);
     }
 
     function closePicker() {
+      clearTimeout(pickerTimer);
+      pickerTimer = null;
       state.picker = null;
       modal.classList.remove("open");
       modal.setAttribute("aria-hidden", "true");
+    }
+
+    function openCloseMenu() {
+      clearTimeout(closeMenuTimer);
+      closeMenu.classList.add("open");
+      closeMenu.setAttribute("aria-hidden", "false");
+      closeMenuTimer = setTimeout(closeCloseMenu, 5000);
+    }
+
+    function closeCloseMenu() {
+      clearTimeout(closeMenuTimer);
+      closeMenuTimer = null;
+      closeMenu.classList.remove("open");
+      closeMenu.setAttribute("aria-hidden", "true");
+    }
+
+    function toggleRightClickLock() {
+      state.rightClickLocked = !state.rightClickLocked;
+      if (state.rightClickLocked) {
+        closeCloseMenu();
+        closePicker();
+      }
+      updateRightClickLockButton();
+      saveState();
+    }
+
+    function updateRightClickLockButton() {
+      rightClickLock.textContent = state.rightClickLocked ? "🔒" : "🔓";
+      rightClickLock.classList.toggle("locked", state.rightClickLocked);
+      rightClickLock.setAttribute("aria-pressed", String(state.rightClickLocked));
+      rightClickLock.title = state.rightClickLocked
+        ? "우클릭 잠김 · 더블클릭해서 해제"
+        : "우클릭 사용 중 · 더블클릭해서 잠금";
     }
 
     function triggerSlot(rowIndex, slotIndex) {
@@ -1105,6 +1230,7 @@
       const data = {
         slots: state.slots,
         mods: state.mods,
+        rightClickLocked: state.rightClickLocked,
         cosmic: document.querySelector("#cosmic")?.checked || false,
         ionian: document.querySelector("#ionian")?.checked || false,
         unleashed: state.mods[0]?.unleashed || false,
@@ -1131,6 +1257,7 @@
           }));
           state.mods[0].unleashed = Boolean(data.unleashed);
         }
+        state.rightClickLocked = Boolean(data.rightClickLocked);
         requestAnimationFrame(() => {
           document.querySelector("#cosmic").checked = Boolean(data.cosmic);
           document.querySelector("#ionian").checked = Boolean(data.ionian);
