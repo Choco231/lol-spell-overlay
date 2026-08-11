@@ -782,8 +782,6 @@
     const isElectron = Boolean(window.overlayAPI);
     let closeMenuTimer = null;
     let pickerTimer = null;
-    let mousePassthroughEnabled = null;
-    let lastPointerPosition = null;
 
     init();
 
@@ -894,27 +892,17 @@
     function bindControls() {
       document.addEventListener("contextmenu", event => {
         event.preventDefault();
-        if (state.rightClickLocked) {
-          closeCloseMenu();
-          closePicker();
-          return;
-        }
-        if (event.target.closest("#rightClickLock")) {
+        if (!state.rightClickLocked && event.target.closest("#rightClickLock")) {
           openCloseMenu();
         } else {
           closeCloseMenu();
         }
-      });
+      }, true);
 
       rightClickLock.addEventListener("dblclick", toggleRightClickLock);
       document.querySelector("#closeMenuItem").addEventListener("click", () => window.overlayAPI?.close());
       document.addEventListener("pointerdown", event => {
         if (!event.target.closest("#closeMenu") && !event.target.closest("#rightClickLock")) closeCloseMenu();
-      });
-      document.addEventListener("mousemove", syncMousePassthrough, true);
-      document.addEventListener("mouseleave", () => {
-        lastPointerPosition = null;
-        syncMousePassthrough();
       });
 
       document.querySelector("#seedBtn").addEventListener("click", () => {
@@ -952,7 +940,6 @@
       });
 
       makeDraggable();
-      syncMousePassthrough();
     }
 
     function renderBoard() {
@@ -1034,11 +1021,6 @@
         event.preventDefault();
         adjustSlotTime(rowIndex, slotIndex, event.deltaY < 0 ? 5 : -5);
       }, { passive: false });
-      el.querySelector(".icon").addEventListener("contextmenu", event => {
-        event.preventDefault();
-        if (state.rightClickLocked || fixedSpell) return;
-        openPicker(rowIndex, slotIndex);
-      });
       el.querySelector(".mini")?.addEventListener("click", () => openPicker(rowIndex, slotIndex));
       return el;
     }
@@ -1097,15 +1079,13 @@
       closeMenu.setAttribute("aria-hidden", "true");
     }
 
-    function toggleRightClickLock(event) {
-      lastPointerPosition = { x: event.clientX, y: event.clientY };
+    function toggleRightClickLock() {
       state.rightClickLocked = !state.rightClickLocked;
       if (state.rightClickLocked) {
         closeCloseMenu();
         closePicker();
       }
       updateRightClickLockButton();
-      syncMousePassthrough();
       saveState();
     }
 
@@ -1114,31 +1094,8 @@
       rightClickLock.classList.toggle("locked", state.rightClickLocked);
       rightClickLock.setAttribute("aria-pressed", String(state.rightClickLocked));
       rightClickLock.title = state.rightClickLocked
-        ? "우클릭 잠김 · 더블클릭해서 해제"
-        : "우클릭 사용 중 · 더블클릭해서 잠금";
-    }
-
-    function syncMousePassthrough(event) {
-      if (event) lastPointerPosition = { x: event.clientX, y: event.clientY };
-      if (!state.rightClickLocked) {
-        setMousePassthrough(false);
-        return;
-      }
-
-      const rect = rightClickLock.getBoundingClientRect();
-      const pointerOverLock = Boolean(lastPointerPosition)
-        && lastPointerPosition.x >= rect.left
-        && lastPointerPosition.x <= rect.right
-        && lastPointerPosition.y >= rect.top
-        && lastPointerPosition.y <= rect.bottom;
-      setMousePassthrough(!pointerOverLock);
-    }
-
-    function setMousePassthrough(ignore) {
-      if (!isElectron || !window.overlayAPI?.setIgnoreMouseEvents) return;
-      if (mousePassthroughEnabled === ignore) return;
-      mousePassthroughEnabled = ignore;
-      window.overlayAPI.setIgnoreMouseEvents(ignore);
+        ? "닫기 메뉴 잠김 · 더블클릭해서 해제"
+        : "잠금 버튼 우클릭으로 닫기 · 더블클릭해서 잠금";
     }
 
     function triggerSlot(rowIndex, slotIndex) {
