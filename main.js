@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const { app, BrowserWindow, globalShortcut, ipcMain, screen } = require("electron");
 
 let mainWindow;
+let dragOffset = null;
 const logPath = path.join(__dirname, "overlay-debug.log");
 const userDataPath = path.join(__dirname, ".overlay-user-data");
 const syncConfigPath = path.join(__dirname, "sync-client-config.json");
@@ -50,7 +51,11 @@ function createWindow() {
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   mainWindow.on("closed", () => {
     log("window closed");
+    dragOffset = null;
     mainWindow = null;
+  });
+  mainWindow.webContents.on("context-menu", event => {
+    event.preventDefault();
   });
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
     log(`render process gone: ${JSON.stringify(details)}`);
@@ -103,6 +108,32 @@ ipcMain.handle("overlay:reset-window", () => {
   if (!mainWindow) return;
   mainWindow.setSize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
   mainWindow.center();
+});
+
+ipcMain.on("overlay:drag-start", (event, point) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents) return;
+  const screenX = Number(point?.screenX);
+  const screenY = Number(point?.screenY);
+  if (!Number.isFinite(screenX) || !Number.isFinite(screenY)) return;
+  const [windowX, windowY] = mainWindow.getPosition();
+  dragOffset = { x: screenX - windowX, y: screenY - windowY };
+});
+
+ipcMain.on("overlay:drag-move", (event, point) => {
+  if (!mainWindow || !dragOffset || event.sender !== mainWindow.webContents) return;
+  const screenX = Number(point?.screenX);
+  const screenY = Number(point?.screenY);
+  if (!Number.isFinite(screenX) || !Number.isFinite(screenY)) return;
+  mainWindow.setPosition(
+    Math.round(screenX - dragOffset.x),
+    Math.round(screenY - dragOffset.y),
+    false
+  );
+});
+
+ipcMain.on("overlay:drag-end", event => {
+  if (!mainWindow || event.sender !== mainWindow.webContents) return;
+  dragOffset = null;
 });
 
 ipcMain.handle("overlay:get-sync-config", () => {

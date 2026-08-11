@@ -62,7 +62,7 @@
       border-bottom: 1px solid var(--line);
       cursor: move;
       user-select: none;
-      -webkit-app-region: drag;
+      -webkit-app-region: no-drag;
     }
 
     .title {
@@ -890,10 +890,17 @@
     }
 
     function bindControls() {
+      const rightClickAction = target => {
+        if (state.rightClickLocked) return null;
+        if (target.closest("#rightClickLock")) return "close";
+        const spellButton = target.closest(".spell-change-target");
+        if (spellButton) return "spell";
+        return null;
+      };
+
       const blockRightMouseEvent = event => {
         if (event.button !== 2) return;
-        const closeMenuTrigger = !state.rightClickLocked && event.target.closest("#rightClickLock");
-        if (closeMenuTrigger) return;
+        if (rightClickAction(event.target)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
       };
@@ -903,10 +910,17 @@
 
       document.addEventListener("contextmenu", event => {
         event.preventDefault();
-        if (!state.rightClickLocked && event.target.closest("#rightClickLock")) {
+        event.stopImmediatePropagation();
+        const action = rightClickAction(event.target);
+        if (action === "close") {
+          closePicker();
           openCloseMenu();
-        } else {
+          return;
+        }
+        if (action === "spell") {
           closeCloseMenu();
+          const spellButton = event.target.closest(".spell-change-target");
+          openPicker(Number(spellButton.dataset.rowIndex), Number(spellButton.dataset.slotIndex));
         }
       }, true);
 
@@ -1010,7 +1024,7 @@
       el.className = `spell ${cooling ? "cooling" : "ready"}`;
       el.style.setProperty("--progress", cooling ? `${Math.max(0, Math.min(100, remaining / total * 100))}%` : "0%");
       el.innerHTML = `
-        <button class="icon" title="${spell.name} 타이머 시작/취소">
+        <button class="icon${fixedSpell ? "" : " spell-change-target"}" title="${spell.name} 타이머 시작/취소"${fixedSpell ? "" : ` data-row-index="${rowIndex}" data-slot-index="${slotIndex}"`}>
           <img src="${iconUrl(spell)}" alt="${spell.name}">
         </button>
         <div class="spell-copy">
@@ -1308,13 +1322,40 @@
     }
 
     function makeDraggable() {
-      if (isElectron) return;
       const handle = document.querySelector("#dragHandle");
       const app = document.querySelector("#app");
       let start = null;
 
+      if (isElectron) {
+        let pointerId = null;
+
+        handle.addEventListener("pointerdown", event => {
+          if (event.button !== 0 || event.target.closest("button, input")) return;
+          event.preventDefault();
+          pointerId = event.pointerId;
+          handle.setPointerCapture(pointerId);
+          window.overlayAPI.startWindowDrag(event.screenX, event.screenY);
+        });
+
+        handle.addEventListener("pointermove", event => {
+          if (event.pointerId !== pointerId) return;
+          window.overlayAPI.moveWindowDrag(event.screenX, event.screenY);
+        });
+
+        const endDrag = event => {
+          if (pointerId === null || (event.pointerId !== undefined && event.pointerId !== pointerId)) return;
+          pointerId = null;
+          window.overlayAPI.endWindowDrag();
+        };
+
+        handle.addEventListener("pointerup", endDrag);
+        handle.addEventListener("pointercancel", endDrag);
+        handle.addEventListener("lostpointercapture", endDrag);
+        return;
+      }
+
       handle.addEventListener("pointerdown", event => {
-        if (event.target.closest("button")) return;
+        if (event.button !== 0 || event.target.closest("button, input")) return;
         const rect = app.getBoundingClientRect();
         start = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
         app.style.position = "fixed";
