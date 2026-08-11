@@ -1361,12 +1361,12 @@
           event.preventDefault();
           pointerId = event.pointerId;
           handle.setPointerCapture(pointerId);
-          window.overlayAPI.startWindowDrag(event.screenX, event.screenY);
+          window.overlayAPI.startWindowDrag();
         });
 
         handle.addEventListener("pointermove", event => {
           if (event.pointerId !== pointerId) return;
-          window.overlayAPI.moveWindowDrag(event.screenX, event.screenY);
+          if ((event.buttons & 1) === 0) endDrag(event);
         });
 
         const endDrag = event => {
@@ -1378,6 +1378,8 @@
         handle.addEventListener("pointerup", endDrag);
         handle.addEventListener("pointercancel", endDrag);
         handle.addEventListener("lostpointercapture", endDrag);
+        window.addEventListener("pointerup", endDrag, true);
+        window.addEventListener("blur", () => endDrag());
         return;
       }
 

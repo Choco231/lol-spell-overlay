@@ -4,6 +4,8 @@ const { app, BrowserWindow, globalShortcut, ipcMain, screen } = require("electro
 
 let mainWindow;
 let dragOffset = null;
+let windowDragTimer = null;
+let fixedWindowSize = null;
 let windowStateSaveTimer = null;
 let mousePassthroughTimer = null;
 let mouseEventsIgnored = false;
@@ -14,6 +16,7 @@ const userDataPath = path.join(__dirname, ".overlay-user-data");
 const syncConfigPath = path.join(__dirname, "sync-client-config.json");
 const DEFAULT_WIDTH = 140;
 const DEFAULT_HEIGHT = 272;
+const WINDOW_DRAG_POLL_MS = 16;
 const WINDOW_STATE_SAVE_DELAY_MS = 150;
 const MOUSE_PASSTHROUGH_POLL_MS = 16;
 const windowStateDirectory = process.env.LOL_SPELL_OVERLAY_WINDOW_STATE_DIR
@@ -91,6 +94,45 @@ function flushWindowPosition() {
   clearTimeout(windowStateSaveTimer);
   windowStateSaveTimer = null;
   writeWindowPosition();
+}
+
+function updateWindowDrag() {
+  if (!mainWindow || mainWindow.isDestroyed() || !dragOffset) return;
+  const cursor = screen.getCursorScreenPoint();
+  const nextX = Math.round(cursor.x - dragOffset.x);
+  const nextY = Math.round(cursor.y - dragOffset.y);
+  const [currentX, currentY] = mainWindow.getPosition();
+  if (nextX === currentX && nextY === currentY) return;
+  mainWindow.setBounds({
+    x: nextX,
+    y: nextY,
+    width: fixedWindowSize?.width || DEFAULT_WIDTH,
+    height: fixedWindowSize?.height || DEFAULT_HEIGHT
+  }, false);
+}
+
+function captureFixedWindowSize() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const [width, height] = mainWindow.getSize();
+  fixedWindowSize = { width, height };
+}
+
+function stopWindowDrag() {
+  clearInterval(windowDragTimer);
+  windowDragTimer = null;
+  dragOffset = null;
+}
+
+function startWindowDrag() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  stopWindowDrag();
+  const cursor = screen.getCursorScreenPoint();
+  const bounds = mainWindow.getBounds();
+  dragOffset = {
+    x: cursor.x - bounds.x,
+    y: cursor.y - bounds.y
+  };
+  windowDragTimer = setInterval(updateWindowDrag, WINDOW_DRAG_POLL_MS);
 }
 
 function setMainWindowMouseEventsIgnored(ignore) {
@@ -178,6 +220,7 @@ function createWindow() {
       sandbox: false
     }
   });
+  captureFixedWindowSize();
 
   mainWindow.setAlwaysOnTop(true, "screen-saver");
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -185,13 +228,14 @@ function createWindow() {
   mainWindow.on("close", flushWindowPosition);
   mainWindow.on("closed", () => {
     log("window closed");
+    stopWindowDrag();
     stopMousePassthroughTimer();
     mouseEventsIgnored = false;
     mousePassthroughLocked = false;
     mouseInteractiveRegions = [];
+    fixedWindowSize = null;
     clearTimeout(windowStateSaveTimer);
     windowStateSaveTimer = null;
-    dragOffset = null;
     mainWindow = null;
   });
   mainWindow.webContents.on("context-menu", event => {
@@ -210,6 +254,7 @@ app.whenReady().then(() => {
   globalShortcut.register("Control+Shift+R", () => {
     if (!mainWindow) return;
     mainWindow.setSize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
+    captureFixedWindowSize();
     mainWindow.center();
   });
 
@@ -219,6 +264,7 @@ app.whenReady().then(() => {
 });
 
 app.on("will-quit", () => {
+  stopWindowDrag();
   stopMousePassthroughTimer();
   flushWindowPosition();
   log("will quit");
@@ -249,6 +295,7 @@ ipcMain.handle("overlay:close", () => {
 ipcMain.handle("overlay:reset-window", () => {
   if (!mainWindow) return;
   mainWindow.setSize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
+  captureFixedWindowSize();
   mainWindow.center();
 });
 
@@ -257,30 +304,14 @@ ipcMain.on("overlay:set-mouse-passthrough", (event, config) => {
   updateMousePassthroughConfig(config);
 });
 
-ipcMain.on("overlay:drag-start", (event, point) => {
+ipcMain.on("overlay:drag-start", event => {
   if (!mainWindow || event.sender !== mainWindow.webContents) return;
-  const screenX = Number(point?.screenX);
-  const screenY = Number(point?.screenY);
-  if (!Number.isFinite(screenX) || !Number.isFinite(screenY)) return;
-  const [windowX, windowY] = mainWindow.getPosition();
-  dragOffset = { x: screenX - windowX, y: screenY - windowY };
-});
-
-ipcMain.on("overlay:drag-move", (event, point) => {
-  if (!mainWindow || !dragOffset || event.sender !== mainWindow.webContents) return;
-  const screenX = Number(point?.screenX);
-  const screenY = Number(point?.screenY);
-  if (!Number.isFinite(screenX) || !Number.isFinite(screenY)) return;
-  mainWindow.setPosition(
-    Math.round(screenX - dragOffset.x),
-    Math.round(screenY - dragOffset.y),
-    false
-  );
+  startWindowDrag();
 });
 
 ipcMain.on("overlay:drag-end", event => {
   if (!mainWindow || event.sender !== mainWindow.webContents) return;
-  dragOffset = null;
+  stopWindowDrag();
 });
 
 ipcMain.handle("overlay:get-sync-config", () => {
