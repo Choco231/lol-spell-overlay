@@ -782,6 +782,8 @@
     const isElectron = Boolean(window.overlayAPI);
     let closeMenuTimer = null;
     let pickerTimer = null;
+    let mousePassthroughUpdateScheduled = false;
+    let lastMousePassthroughConfig = "";
 
     init();
 
@@ -965,6 +967,7 @@
       });
 
       makeDraggable();
+      scheduleMousePassthroughUpdate();
     }
 
     function renderBoard() {
@@ -1001,6 +1004,7 @@
         });
         board.appendChild(rowEl);
       });
+      scheduleMousePassthroughUpdate();
     }
 
     function renderLaneToggle(rowIndex, mod, icon, title) {
@@ -1111,7 +1115,30 @@
         closePicker();
       }
       updateRightClickLockButton();
+      scheduleMousePassthroughUpdate();
       saveState();
+    }
+
+    function scheduleMousePassthroughUpdate() {
+      if (!isElectron || mousePassthroughUpdateScheduled) return;
+      mousePassthroughUpdateScheduled = true;
+      requestAnimationFrame(() => {
+        mousePassthroughUpdateScheduled = false;
+        const regions = [...document.querySelectorAll("#rightClickLock, .spell .icon")].map(element => {
+          const rect = element.getBoundingClientRect();
+          return {
+            x: Math.floor(rect.x),
+            y: Math.floor(rect.y),
+            width: Math.ceil(rect.width),
+            height: Math.ceil(rect.height)
+          };
+        });
+        const config = { locked: state.rightClickLocked, regions };
+        const serialized = JSON.stringify(config);
+        if (serialized === lastMousePassthroughConfig) return;
+        lastMousePassthroughConfig = serialized;
+        window.overlayAPI.setMousePassthrough(config);
+      });
     }
 
     function updateRightClickLockButton() {

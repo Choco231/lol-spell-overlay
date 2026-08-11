@@ -5,12 +5,17 @@ const { app, BrowserWindow, globalShortcut, ipcMain, screen } = require("electro
 let mainWindow;
 let dragOffset = null;
 let windowStateSaveTimer = null;
+let mousePassthroughTimer = null;
+let mouseEventsIgnored = false;
+let mousePassthroughLocked = false;
+let mouseInteractiveRegions = [];
 const logPath = path.join(__dirname, "overlay-debug.log");
 const userDataPath = path.join(__dirname, ".overlay-user-data");
 const syncConfigPath = path.join(__dirname, "sync-client-config.json");
 const DEFAULT_WIDTH = 140;
 const DEFAULT_HEIGHT = 272;
 const WINDOW_STATE_SAVE_DELAY_MS = 150;
+const MOUSE_PASSTHROUGH_POLL_MS = 16;
 const windowStateDirectory = process.env.LOL_SPELL_OVERLAY_WINDOW_STATE_DIR
   || path.join(process.env.LOCALAPPDATA || app.getPath("appData"), "lol-spell-overlay");
 const windowStatePath = path.join(windowStateDirectory, "window-state.json");
@@ -88,6 +93,66 @@ function flushWindowPosition() {
   writeWindowPosition();
 }
 
+function setMainWindowMouseEventsIgnored(ignore) {
+  if (!mainWindow || mainWindow.isDestroyed() || mouseEventsIgnored === ignore) return;
+  mouseEventsIgnored = ignore;
+  mainWindow.setIgnoreMouseEvents(ignore);
+}
+
+function updateMousePassthrough() {
+  if (!mainWindow || mainWindow.isDestroyed() || !mousePassthroughLocked) {
+    setMainWindowMouseEventsIgnored(false);
+    return;
+  }
+
+  const cursor = screen.getCursorScreenPoint();
+  const bounds = mainWindow.getBounds();
+  const clientX = cursor.x - bounds.x;
+  const clientY = cursor.y - bounds.y;
+  const isInteractive = mouseInteractiveRegions.some(region => (
+    clientX >= region.x
+    && clientX < region.x + region.width
+    && clientY >= region.y
+    && clientY < region.y + region.height
+  ));
+  setMainWindowMouseEventsIgnored(!isInteractive);
+}
+
+function stopMousePassthroughTimer() {
+  clearInterval(mousePassthroughTimer);
+  mousePassthroughTimer = null;
+}
+
+function updateMousePassthroughConfig(config) {
+  mousePassthroughLocked = Boolean(config?.locked);
+  mouseInteractiveRegions = Array.isArray(config?.regions)
+    ? config.regions.slice(0, 32).map(region => ({
+      x: Number(region?.x),
+      y: Number(region?.y),
+      width: Number(region?.width),
+      height: Number(region?.height)
+    })).filter(region => (
+      Number.isFinite(region.x)
+      && Number.isFinite(region.y)
+      && Number.isFinite(region.width)
+      && Number.isFinite(region.height)
+      && region.width > 0
+      && region.height > 0
+    ))
+    : [];
+
+  if (!mousePassthroughLocked) {
+    stopMousePassthroughTimer();
+    setMainWindowMouseEventsIgnored(false);
+    return;
+  }
+
+  updateMousePassthrough();
+  if (!mousePassthroughTimer) {
+    mousePassthroughTimer = setInterval(updateMousePassthrough, MOUSE_PASSTHROUGH_POLL_MS);
+  }
+}
+
 function createWindow() {
   log("createWindow");
   const position = loadWindowPosition();
@@ -120,6 +185,10 @@ function createWindow() {
   mainWindow.on("close", flushWindowPosition);
   mainWindow.on("closed", () => {
     log("window closed");
+    stopMousePassthroughTimer();
+    mouseEventsIgnored = false;
+    mousePassthroughLocked = false;
+    mouseInteractiveRegions = [];
     clearTimeout(windowStateSaveTimer);
     windowStateSaveTimer = null;
     dragOffset = null;
@@ -150,6 +219,7 @@ app.whenReady().then(() => {
 });
 
 app.on("will-quit", () => {
+  stopMousePassthroughTimer();
   flushWindowPosition();
   log("will quit");
   globalShortcut.unregisterAll();
@@ -180,6 +250,11 @@ ipcMain.handle("overlay:reset-window", () => {
   if (!mainWindow) return;
   mainWindow.setSize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
   mainWindow.center();
+});
+
+ipcMain.on("overlay:set-mouse-passthrough", (event, config) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents) return;
+  updateMousePassthroughConfig(config);
 });
 
 ipcMain.on("overlay:drag-start", (event, point) => {
