@@ -105,6 +105,14 @@ ipcMain.handle("overlay:reset-window", () => {
   mainWindow.center();
 });
 
+ipcMain.on("overlay:set-ignore-mouse-events", (event, ignore) => {
+  const targetWindow = BrowserWindow.fromWebContents(event.sender);
+  if (!targetWindow || targetWindow.isDestroyed()) return;
+  const shouldIgnore = Boolean(ignore);
+  targetWindow.setIgnoreMouseEvents(shouldIgnore, shouldIgnore ? { forward: true } : undefined);
+  log(`ignore mouse events: ${shouldIgnore}`);
+});
+
 ipcMain.handle("overlay:get-sync-config", () => {
   try {
     if (!fs.existsSync(syncConfigPath)) {

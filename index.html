@@ -782,6 +782,8 @@
     const isElectron = Boolean(window.overlayAPI);
     let closeMenuTimer = null;
     let pickerTimer = null;
+    let mousePassthroughEnabled = null;
+    let lastPointerPosition = null;
 
     init();
 
@@ -909,6 +911,11 @@
       document.addEventListener("pointerdown", event => {
         if (!event.target.closest("#closeMenu") && !event.target.closest("#rightClickLock")) closeCloseMenu();
       });
+      document.addEventListener("mousemove", syncMousePassthrough, true);
+      document.addEventListener("mouseleave", () => {
+        lastPointerPosition = null;
+        syncMousePassthrough();
+      });
 
       document.querySelector("#seedBtn").addEventListener("click", () => {
         state.slots = POPULAR.map(pair => pair.map(id => ({ id, startedAt: 0, duration: 0 })));
@@ -945,6 +952,7 @@
       });
 
       makeDraggable();
+      syncMousePassthrough();
     }
 
     function renderBoard() {
@@ -1089,13 +1097,15 @@
       closeMenu.setAttribute("aria-hidden", "true");
     }
 
-    function toggleRightClickLock() {
+    function toggleRightClickLock(event) {
+      lastPointerPosition = { x: event.clientX, y: event.clientY };
       state.rightClickLocked = !state.rightClickLocked;
       if (state.rightClickLocked) {
         closeCloseMenu();
         closePicker();
       }
       updateRightClickLockButton();
+      syncMousePassthrough();
       saveState();
     }
 
@@ -1106,6 +1116,29 @@
       rightClickLock.title = state.rightClickLocked
         ? "우클릭 잠김 · 더블클릭해서 해제"
         : "우클릭 사용 중 · 더블클릭해서 잠금";
+    }
+
+    function syncMousePassthrough(event) {
+      if (event) lastPointerPosition = { x: event.clientX, y: event.clientY };
+      if (!state.rightClickLocked) {
+        setMousePassthrough(false);
+        return;
+      }
+
+      const rect = rightClickLock.getBoundingClientRect();
+      const pointerOverLock = Boolean(lastPointerPosition)
+        && lastPointerPosition.x >= rect.left
+        && lastPointerPosition.x <= rect.right
+        && lastPointerPosition.y >= rect.top
+        && lastPointerPosition.y <= rect.bottom;
+      setMousePassthrough(!pointerOverLock);
+    }
+
+    function setMousePassthrough(ignore) {
+      if (!isElectron || !window.overlayAPI?.setIgnoreMouseEvents) return;
+      if (mousePassthroughEnabled === ignore) return;
+      mousePassthroughEnabled = ignore;
+      window.overlayAPI.setIgnoreMouseEvents(ignore);
     }
 
     function triggerSlot(rowIndex, slotIndex) {
