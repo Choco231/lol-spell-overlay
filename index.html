@@ -988,9 +988,11 @@
       overlayToast.classList.toggle("error", isError);
       overlayToast.classList.add("show");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        overlayToast.classList.remove("show");
-      }, durationMs);
+      if (durationMs > 0) {
+        toastTimer = setTimeout(() => {
+          overlayToast.classList.remove("show");
+        }, durationMs);
+      }
     }
 
     function currentGameTimeSeconds() {
@@ -1193,8 +1195,6 @@
         voiceRecorder.startedAt = Date.now();
         voiceRecorder.listening = true;
 
-        const maxDurationMs = Math.max(4000, Number(appSettings.voiceMaxDurationMs || 10000));
-
         processor.onaudioprocess = event => {
           if (!voiceRecorder.listening) return;
           const input = event.inputBuffer.getChannelData(0);
@@ -1213,13 +1213,11 @@
         processor.connect(audioCtx.destination);
 
         clearTimeout(voiceRecorder.maxTimer);
-        voiceRecorder.maxTimer = setTimeout(() => {
-          if (voiceRecorder.listening) stopVoiceCapture(true, false);
-        }, maxDurationMs);
+        voiceRecorder.maxTimer = null;
 
         playVoiceTone(880, 65);
         updateMicVisual();
-        showToast("녹음 중 · 다시 누르면 전송", false, maxDurationMs + 200);
+        showToast("녹음 중 · 다시 누르면 전송", false, 0);
       } catch (error) {
         cleanupVoiceAudio();
         showToast("마이크 접근 실패", true);
