@@ -1370,12 +1370,14 @@
       const appliedLabels = [];
       let changed = false;
       const now = Date.now();
-      const rawStartedAt = Number(meta?.startedAtMs || now);
-      // Backdate timer start to the exact moment the voice hotkey was pressed
-      const effectiveStartedAt =
-        rawStartedAt > 0 && rawStartedAt <= now
-          ? rawStartedAt
-          : now;
+      const rawStartedAt = Number(meta?.startedAtMs || 0);
+      // Round the elapsed deduction UP to 5-second increments (e.g. 2.1s -> 5s, 7.3s -> 10s)
+      let effectiveStartedAt = now;
+      if (rawStartedAt > 0 && rawStartedAt < now) {
+        const elapsedSec = (now - rawStartedAt) / 1000;
+        const roundedDeductSec = Math.ceil(elapsedSec / 5) * 5;
+        effectiveStartedAt = now - roundedDeductSec * 1000;
+      }
 
       for (const cmd of commands) {
         const target = resolveVoiceSlot(cmd);
