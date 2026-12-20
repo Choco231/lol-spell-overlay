@@ -200,6 +200,29 @@ test("parseVoiceCommands handles lanes, champion nicknames, disambiguation, mult
   const c7 = parseVoiceCommands("미드 노플 취소", { lanes, slots });
   assert.equal(c7.length, 1);
   assert.equal(c7[0].action, "cancel");
+
+  // Phonetic Korean STT slips (Jamo fuzzy match)
+  const fuzzyLanes = [
+    { laneIndex: 0, championName: "볼리베어", championKey: "Volibear" },
+    { laneIndex: 1, championName: "리 신", championKey: "LeeSin" },
+    { laneIndex: 2, championName: "오리아나", championKey: "Orianna" },
+    { laneIndex: 3, championName: "유나라", championKey: "Yunara" },
+    { laneIndex: 4, championName: "노틸러스", championKey: "Nautilus" }
+  ];
+  const f1 = parseVoiceCommands("미도 노블", { lanes: fuzzyLanes, slots });
+  assert.equal(f1.length, 1);
+  assert.equal(f1[0].laneIndex, 2);
+  assert.equal(f1[0].spellId, "SummonerFlash");
+
+  const f2 = parseVoiceCommands("윤아라 노불", { lanes: fuzzyLanes, slots });
+  assert.equal(f2.length, 1);
+  assert.equal(f2[0].laneIndex, 3);
+  assert.equal(f2[0].spellId, "SummonerFlash");
+
+  const f3 = parseVoiceCommands("우리 노텔", { lanes: fuzzyLanes, slots });
+  assert.equal(f3.length, 1);
+  assert.equal(f3[0].laneIndex, 2);
+  assert.equal(f3[0].spellId, "SummonerTeleport");
 });
 
 test("settingsStore saves and reloads sanitized settings safely", () => {
