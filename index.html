@@ -931,6 +931,7 @@
       processor: null,
       chunks: [],
       sampleRate: 48000,
+      buttonPressedAt: 0,
       firstSpeechAt: 0,
       startedAt: 0,
       maxTimer: null
@@ -1165,11 +1166,13 @@
         stopVoiceCapture(true, true);
         return;
       }
-      await startVoiceCapture();
+      const pressedAt = Date.now();
+      await startVoiceCapture(pressedAt);
     }
 
-    async function startVoiceCapture() {
+    async function startVoiceCapture(pressedAt = Date.now()) {
       voiceRecorder.starting = true;
+      voiceRecorder.buttonPressedAt = pressedAt;
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: {
@@ -1244,7 +1247,7 @@
       const chunks = voiceRecorder.chunks;
       const sampleRate = voiceRecorder.sampleRate;
       const hadSpeech = Boolean(voiceRecorder.firstSpeechAt);
-      const speechStartedAt = voiceRecorder.firstSpeechAt || voiceRecorder.startedAt || Date.now();
+      const triggerPressedAt = voiceRecorder.buttonPressedAt || voiceRecorder.startedAt || Date.now();
       cleanupVoiceAudio();
       voiceRecorder.chunks = [];
 
@@ -1279,7 +1282,7 @@
         }
 
         applyVoiceCommands(result.commands, result.transcript, {
-          startedAtMs: speechStartedAt,
+          startedAtMs: triggerPressedAt,
           latencyMs
         });
       } catch {
@@ -1368,9 +1371,9 @@
       let changed = false;
       const now = Date.now();
       const rawStartedAt = Number(meta?.startedAtMs || now);
-      // Backdate timer start to when speech began (capped at 6s to avoid stale values)
+      // Backdate timer start to the exact moment the voice hotkey was pressed
       const effectiveStartedAt =
-        rawStartedAt > 0 && now - rawStartedAt >= 0 && now - rawStartedAt <= 6000
+        rawStartedAt > 0 && rawStartedAt <= now
           ? rawStartedAt
           : now;
 
