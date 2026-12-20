@@ -349,8 +349,8 @@
 
     <div class="field-inline">
       <div class="field">
-        <label for="voiceModel">모델명 (비워두면 기본: 2단계 자동 하이브리드)</label>
-        <input type="text" id="voiceModel" placeholder="기본: transcribe-1 → 자모보정 → 4-helium 폴백">
+        <label for="voiceModel">음성 모델</label>
+        <select id="voiceModel"></select>
       </div>
       <div class="field" style="align-self: end;">
         <label class="check" style="padding: 6px 0;"><input type="checkbox" id="voiceBeep"> 시작/완료음</label>
@@ -387,8 +387,36 @@
     };
 
     const $ = id => document.getElementById(id);
+    const PROVIDER_MODELS = {
+      gemini: [
+        { value: "", label: "2단계 자동 (추천 · transcribe-1 + 4-helium)" },
+        { value: "gemini-transcribe-1", label: "gemini-transcribe-1 (전사 전용 · ~0.5초)" },
+        { value: "gemini-3.5-transcribe", label: "gemini-3.5-transcribe (전사 전용 · ~0.6초)" },
+        { value: "gemini-4-helium", label: "gemini-4-helium (단독 고정확도 · ~3초)" },
+        { value: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite (빠른 범용 · ~1초)" }
+      ],
+      groq: [
+        { value: "", label: "whisper-large-v3-turbo (추천 · 초고속 0.4초)" },
+        { value: "whisper-large-v3", label: "whisper-large-v3 (고정확도)" }
+      ],
+      openai: [
+        { value: "", label: "gpt-4o-mini-transcribe (추천 · 빠름)" },
+        { value: "gpt-4o-transcribe", label: "gpt-4o-transcribe (고정확도)" },
+        { value: "whisper-1", label: "whisper-1 (클래식)" }
+      ]
+    };
     let currentVoiceHotkey = "F8";
     let capturingVoiceHotkey = false;
+
+    function populateModelSelect(provider, selectedValue = "") {
+      const select = $("voiceModel");
+      const options = PROVIDER_MODELS[provider] || PROVIDER_MODELS.gemini;
+      select.innerHTML = options
+        .map(opt => `<option value="${escapeHtml(opt.value)}">${escapeHtml(opt.label)}</option>`)
+        .join("");
+      const exists = options.some(opt => opt.value === selectedValue);
+      select.value = exists ? selectedValue : "";
+    }
 
     function formatHotkeyLabel(value) {
       const raw = String(value || "").trim();
@@ -507,6 +535,9 @@
       window.overlayAPI.onLiveState(renderLiveState);
       window.overlayAPI.onSettingsUpdated(applySettingsToForm);
 
+      $("voiceProvider").addEventListener("change", () => {
+        populateModelSelect($("voiceProvider").value, "");
+      });
       $("voiceHotkeyBtn").addEventListener("click", () => startHotkeyCapture());
 
       window.addEventListener("keydown", event => {
@@ -587,10 +618,11 @@
       $("riotRegion").value = settings.riotRegion || "kr";
 
       $("voiceEnabled").checked = Boolean(settings.voiceEnabled);
-      $("voiceProvider").value = settings.voiceProvider || "gemini";
+      const provider = settings.voiceProvider || "gemini";
+      $("voiceProvider").value = provider;
       currentVoiceHotkey = settings.voiceHotkey || "F8";
       $("voiceApiKey").value = settings.voiceApiKey || "";
-      $("voiceModel").value = settings.voiceModel || "";
+      populateModelSelect(provider, settings.voiceModel || "");
       $("voiceBeep").checked = settings.voiceBeep !== false;
       updateHotkeyButtons();
     }
