@@ -284,7 +284,7 @@
       <label class="check"><input type="checkbox" id="autoSpells"> 상대 스펠 · 강화 텔 자동 반영</label>
     </div>
     <div class="row">
-      <label class="check"><input type="checkbox" id="autoIonian"> 아이오니아 장화(진홍빛 포함) 자동 반영</label>
+      <label class="check"><input type="checkbox" id="autoIonian"> 아이오니아 장화(미드 퀘스트 '핏빛 명석함' +20 포함) 자동 반영</label>
     </div>
     <div class="row">
       <label class="check"><input type="checkbox" id="autoCosmicFromInspiration"> 영감(Inspiration) 룬 트리 감지 시 우주적 통찰력 자동 체크</label>
@@ -660,7 +660,7 @@
 
       const rows = (live.lanes || []).map((lane, idx) => {
         const tags = [];
-        if (lane.crimsonLucidity) tags.push("진홍빛장화(+20)");
+        if (lane.crimsonLucidity) tags.push("핏빛명석함(+20)");
         else if (lane.ionian) tags.push("아이오니아(+10)");
         if (lane.exactCosmic === true) tags.push("우통(정확)");
         else if (lane.exactCosmic === false) tags.push("우통X");

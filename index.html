@@ -1080,10 +1080,24 @@
           }
         }
 
-        // 2) Auto Ionian Boots / Crimson Lucidity
+        // 2) Auto Ionian Boots / Crimson Lucidity (3171: 핏빛 명석함)
+        // Note: When ADC (rowIndex === 3) completes the Bot Role Quest, boots migrate to slot 7
+        // which Riot's Live Client Data API omits from items[]. Keep ADC's detected Ionian sticky
+        // unless they visibly switch to a different boot item or the user manually unchecks it.
         if (appSettings.autoIonian && !manualOverrides.mods.has(`${rowIndex}:ionian`)) {
-          const nextIonian = Boolean(lane.ionian);
-          const nextCrimson = Boolean(lane.crimsonLucidity);
+          const observedIonian = Boolean(lane.ionian);
+          const observedCrimson = Boolean(lane.crimsonLucidity);
+          const keepStickyAdcIonian =
+            rowIndex === 3
+            && state.mods[rowIndex].ionian
+            && !observedIonian
+            && !lane.hasOtherBoots;
+
+          const nextIonian = keepStickyAdcIonian ? true : observedIonian;
+          const nextCrimson = keepStickyAdcIonian
+            ? Boolean(state.mods[rowIndex].crimsonLucidity)
+            : observedCrimson;
+
           if (state.mods[rowIndex].ionian !== nextIonian || Boolean(state.mods[rowIndex].crimsonLucidity) !== nextCrimson) {
             state.mods[rowIndex].ionian = nextIonian;
             state.mods[rowIndex].crimsonLucidity = nextCrimson;
@@ -1596,7 +1610,7 @@
           <div class="lane">
             <strong title="${laneTitle}">${LANES[rowIndex]}</strong>
             <div class="lane-options">
-              ${renderLaneToggle(rowIndex, "ionian", "ionian", state.mods[rowIndex]?.crimsonLucidity ? "진홍빛 명석함의 장화 (+20)" : "아이오니아 장화 (+10)")}
+              ${renderLaneToggle(rowIndex, "ionian", "ionian", state.mods[rowIndex]?.crimsonLucidity ? "핏빛 명석함 (+20)" : "아이오니아 장화 (+10)")}
               ${renderLaneToggle(rowIndex, "cosmic", "cosmic", "우주적 통찰력 (+18)")}
               ${rowIndex === 0 ? renderLaneToggle(rowIndex, "unleashed", "top", "기존 텔레포트 강화") : ""}
             </div>

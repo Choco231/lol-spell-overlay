@@ -6,6 +6,7 @@ const path = require("node:path");
 
 const { parseLiveGameData, resolveSpellInfo } = require("../lib/live-client");
 const { parseVoiceCommands } = require("../lib/voice-parser");
+const { parseCompactGeminiOutput } = require("../lib/voice-stt");
 const { createSettingsStore, sanitizeSettings } = require("../lib/settings");
 const { parseNativeHotkey, isNativeHotkey } = require("../lib/win-hotkey");
 
@@ -127,10 +128,12 @@ test("parseLiveGameData extracts enemies, spells, boots, inspiration, and exact 
 
   assert.equal(parsed.lanes[2].championKey, "Orianna");
   assert.equal(parsed.lanes[2].crimsonLucidity, true);
+  assert.equal(parsed.lanes[2].hasOtherBoots, false);
   assert.equal(parsed.lanes[2].hasInspiration, true);
   assert.equal(parsed.lanes[2].exactCosmic, true);
 
   assert.equal(parsed.lanes[3].championKey, "Kaisa");
+  assert.equal(parsed.lanes[3].hasOtherBoots, false);
   assert.equal(parsed.lanes[3].exactCosmic, false);
 
   assert.equal(parsed.lanes[4].championKey, "Nautilus");
@@ -234,4 +237,31 @@ test("win-hotkey parses mouse side/middle buttons, modifiers, and CapsLock", () 
   assert.equal(parsed.mainVk, 0x06);
   assert.deepEqual(parsed.modifierVks, [0x11, 0x12]);
   assert.equal(parsed.isMouse, true);
+});
+
+test("parseCompactGeminiOutput parses ultra-short spell codes and cancel markers", () => {
+  const slots = [
+    [{ id: "SummonerFlash" }, { id: "SummonerDot" }],
+    [{ id: "SummonerFlash" }, { id: "TopQuestTeleport" }],
+    [{ id: "SummonerFlash" }, { id: "SummonerTeleport" }],
+    [{ id: "SummonerFlash" }, { id: "SummonerBoost" }],
+    [{ id: "SummonerFlash" }, { id: "SummonerExhaust" }]
+  ];
+
+  assert.equal(parseCompactGeminiOutput("-", { slots }).length, 0);
+
+  const single = parseCompactGeminiOutput("2F", { slots });
+  assert.equal(single.length, 1);
+  assert.equal(single[0].laneIndex, 2);
+  assert.equal(single[0].spellId, "SummonerFlash");
+  assert.equal(single[0].action, "start");
+
+  const multi = parseCompactGeminiOutput("0T,4E,2F-", { slots });
+  assert.equal(multi.length, 3);
+  assert.equal(multi[0].rowIndex, 1);
+  assert.equal(multi[0].slotIndex, 1); // TopQuestTeleport
+  assert.equal(multi[1].laneIndex, 4);
+  assert.equal(multi[1].spellId, "SummonerExhaust");
+  assert.equal(multi[2].laneIndex, 2);
+  assert.equal(multi[2].action, "cancel");
 });
