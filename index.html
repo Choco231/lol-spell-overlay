@@ -922,6 +922,7 @@
     };
 
     const voiceRecorder = {
+      starting: false,
       listening: false,
       processing: false,
       stream: null,
@@ -930,9 +931,7 @@
       processor: null,
       chunks: [],
       sampleRate: 48000,
-      speechDetected: false,
       firstSpeechAt: 0,
-      lastSpeechAt: 0,
       startedAt: 0,
       maxTimer: null
     };
@@ -1158,15 +1157,17 @@
 
     async function toggleVoiceCapture() {
       if (!isElectron) return;
-      if (voiceRecorder.processing) return;
+      if (voiceRecorder.processing || voiceRecorder.starting) return;
       if (voiceRecorder.listening) {
-        stopVoiceCapture(true);
+        playVoiceTone(660, 55);
+        stopVoiceCapture(true, true);
         return;
       }
       await startVoiceCapture();
     }
 
     async function startVoiceCapture() {
+      voiceRecorder.starting = true;
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: {
@@ -1188,37 +1189,23 @@
         voiceRecorder.processor = processor;
         voiceRecorder.chunks = [];
         voiceRecorder.sampleRate = audioCtx.sampleRate || 48000;
-        voiceRecorder.speechDetected = false;
         voiceRecorder.firstSpeechAt = 0;
         voiceRecorder.startedAt = Date.now();
-        voiceRecorder.lastSpeechAt = Date.now();
         voiceRecorder.listening = true;
 
-        const silenceMs = Number(appSettings.voiceSilenceMs || 450);
-        const maxDurationMs = Number(appSettings.voiceMaxDurationMs || 3500);
+        const maxDurationMs = Math.max(4000, Number(appSettings.voiceMaxDurationMs || 10000));
 
         processor.onaudioprocess = event => {
           if (!voiceRecorder.listening) return;
           const input = event.inputBuffer.getChannelData(0);
           voiceRecorder.chunks.push(new Float32Array(input));
 
-          let sumSq = 0;
-          for (let i = 0; i < input.length; i++) sumSq += input[i] * input[i];
-          const rms = Math.sqrt(sumSq / input.length);
-          const now = Date.now();
-
-          if (rms > 0.018) {
-            if (!voiceRecorder.speechDetected) {
-              voiceRecorder.firstSpeechAt = now;
+          if (!voiceRecorder.firstSpeechAt) {
+            let sumSq = 0;
+            for (let i = 0; i < input.length; i++) sumSq += input[i] * input[i];
+            if (Math.sqrt(sumSq / input.length) > 0.015) {
+              voiceRecorder.firstSpeechAt = Date.now();
             }
-            voiceRecorder.speechDetected = true;
-            voiceRecorder.lastSpeechAt = now;
-          } else if (
-            voiceRecorder.speechDetected
-            && now - voiceRecorder.firstSpeechAt > 350
-            && now - voiceRecorder.lastSpeechAt >= silenceMs
-          ) {
-            stopVoiceCapture(true);
           }
         };
 
@@ -1227,15 +1214,17 @@
 
         clearTimeout(voiceRecorder.maxTimer);
         voiceRecorder.maxTimer = setTimeout(() => {
-          if (voiceRecorder.listening) stopVoiceCapture(true);
+          if (voiceRecorder.listening) stopVoiceCapture(true, false);
         }, maxDurationMs);
 
-        playVoiceTone(880, 75);
+        playVoiceTone(880, 65);
         updateMicVisual();
-        showToast("듣는 중... (예: 미드 노플)", false, maxDurationMs + 200);
+        showToast("녹음 중 · 다시 누르면 전송", false, maxDurationMs + 200);
       } catch (error) {
         cleanupVoiceAudio();
         showToast("마이크 접근 실패", true);
+      } finally {
+        voiceRecorder.starting = false;
       }
     }
 
@@ -1253,15 +1242,15 @@
       voiceRecorder.audioCtx = null;
     }
 
-    async function stopVoiceCapture(shouldTranscribe) {
+    async function stopVoiceCapture(shouldTranscribe, manualStop = false) {
       const chunks = voiceRecorder.chunks;
       const sampleRate = voiceRecorder.sampleRate;
-      const hadSpeech = voiceRecorder.speechDetected;
+      const hadSpeech = Boolean(voiceRecorder.firstSpeechAt);
       const speechStartedAt = voiceRecorder.firstSpeechAt || voiceRecorder.startedAt || Date.now();
       cleanupVoiceAudio();
       voiceRecorder.chunks = [];
 
-      if (!shouldTranscribe || chunks.length === 0 || !hadSpeech) {
+      if (!shouldTranscribe || chunks.length === 0 || (!manualStop && !hadSpeech)) {
         updateMicVisual();
         if (shouldTranscribe && !hadSpeech) showToast("음성이 감지되지 않음");
         return;

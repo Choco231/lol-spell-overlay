@@ -215,7 +215,7 @@ test("settingsStore saves and reloads sanitized settings safely", () => {
     assert.equal(saved.riotRegion, "kr");
     assert.equal(saved.voiceProvider, "groq");
     assert.equal(saved.voiceEnabled, true);
-    assert.equal(saved.voiceMaxDurationMs, 8000);
+    assert.equal(saved.voiceMaxDurationMs, 15000);
 
     const reloaded = store.load();
     assert.equal(reloaded.voiceProvider, "groq");
