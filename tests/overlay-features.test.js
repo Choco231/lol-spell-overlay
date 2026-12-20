@@ -223,6 +223,34 @@ test("parseVoiceCommands handles lanes, champion nicknames, disambiguation, mult
   assert.equal(f3.length, 1);
   assert.equal(f3[0].laneIndex, 2);
   assert.equal(f3[0].spellId, "SummonerTeleport");
+
+  // Multi-target sharing one spell: "미드 탑 노플", "미드랑 탑 노플", "오리 노틸 노플"
+  const m1 = parseVoiceCommands("미드 탑 노플", { lanes: fuzzyLanes, slots });
+  assert.equal(m1.length, 2);
+  assert.deepEqual(m1.map(c => `${c.lane}:${c.spellId}`), ["MID:SummonerFlash", "TOP:SummonerFlash"]);
+
+  const m2 = parseVoiceCommands("미드랑 탑 노플", { lanes: fuzzyLanes, slots });
+  assert.equal(m2.length, 2);
+  assert.deepEqual(m2.map(c => `${c.lane}:${c.spellId}`), ["MID:SummonerFlash", "TOP:SummonerFlash"]);
+
+  const m3 = parseVoiceCommands("오리 노틸 노플", { lanes: fuzzyLanes, slots });
+  assert.equal(m3.length, 2);
+  assert.deepEqual(m3.map(c => `${c.lane}:${c.spellId}`), ["MID:SummonerFlash", "SUP:SummonerFlash"]);
+
+  // Self-corrections: "정글 노텔 아니다 정글 노플", "정글 노텔 말고 노플", "미드 노플, 정글 노텔 아니다 정글 노플"
+  const sc1 = parseVoiceCommands("정글 노텔 아니다 정글 노플", { lanes: fuzzyLanes, slots });
+  assert.equal(sc1.length, 1);
+  assert.equal(sc1[0].lane, "JUG");
+  assert.equal(sc1[0].spellId, "SummonerFlash");
+
+  const sc2 = parseVoiceCommands("정글 노텔 말고 노플", { lanes: fuzzyLanes, slots });
+  assert.equal(sc2.length, 1);
+  assert.equal(sc2[0].lane, "JUG");
+  assert.equal(sc2[0].spellId, "SummonerFlash");
+
+  const sc3 = parseVoiceCommands("미드 노플, 정글 노텔 아니다 정글 노플", { lanes: fuzzyLanes, slots });
+  assert.equal(sc3.length, 2);
+  assert.deepEqual(sc3.map(c => `${c.lane}:${c.spellId}`), ["MID:SummonerFlash", "JUG:SummonerFlash"]);
 });
 
 test("settingsStore saves and reloads sanitized settings safely", () => {
