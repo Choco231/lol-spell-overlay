@@ -1,5 +1,12 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+function onChannel(channel, callback) {
+  if (typeof callback !== "function") return () => {};
+  const listener = (_event, data) => callback(data);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
 contextBridge.exposeInMainWorld("overlayAPI", {
   minimize: () => ipcRenderer.invoke("overlay:minimize"),
   close: () => ipcRenderer.invoke("overlay:close"),
@@ -7,5 +14,18 @@ contextBridge.exposeInMainWorld("overlayAPI", {
   setMousePassthrough: config => ipcRenderer.send("overlay:set-mouse-passthrough", config),
   startWindowDrag: () => ipcRenderer.send("overlay:drag-start"),
   endWindowDrag: () => ipcRenderer.send("overlay:drag-end"),
-  getSyncConfig: () => ipcRenderer.invoke("overlay:get-sync-config")
+  getSyncConfig: () => ipcRenderer.invoke("overlay:get-sync-config"),
+
+  openSettings: () => ipcRenderer.invoke("overlay:open-settings"),
+  getSettings: () => ipcRenderer.invoke("overlay:get-settings"),
+  saveSettings: partial => ipcRenderer.invoke("overlay:save-settings", partial),
+  getLiveState: () => ipcRenderer.invoke("overlay:get-live-state"),
+  recognizeVoice: payload => ipcRenderer.invoke("overlay:recognize-voice", payload),
+  testVoiceText: payload => ipcRenderer.invoke("overlay:test-voice-text", payload),
+  setHotkeyCapture: active => ipcRenderer.send("overlay:set-hotkey-capture", Boolean(active)),
+
+  onLiveState: cb => onChannel("overlay:live-state", cb),
+  onSettingsUpdated: cb => onChannel("overlay:settings-updated", cb),
+  onVoiceTrigger: cb => onChannel("overlay:voice-trigger", cb),
+  onApplyVoiceCommands: cb => onChannel("overlay:apply-voice-commands", cb)
 });

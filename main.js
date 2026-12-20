@@ -1,8 +1,14 @@
 const path = require("node:path");
 const fs = require("node:fs");
-const { app, BrowserWindow, globalShortcut, ipcMain, screen } = require("electron");
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, session } = require("electron");
+const { createSettingsStore } = require("./lib/settings");
+const { createLiveClientMonitor } = require("./lib/live-client");
+const { parseVoiceCommands } = require("./lib/voice-parser");
+const { recognizeVoiceAudio } = require("./lib/voice-stt");
+const { isNativeHotkey, createWinHotkeyWatcher } = require("./lib/win-hotkey");
 
 let mainWindow;
+let settingsWindow = null;
 let dragOffset = null;
 let windowDragTimer = null;
 let fixedWindowSize = null;
@@ -11,6 +17,10 @@ let mousePassthroughTimer = null;
 let mouseEventsIgnored = false;
 let mousePassthroughLocked = false;
 let mouseInteractiveRegions = [];
+let latestLiveState = { connected: false, exactCosmicStatus: "idle", lanes: [], fetchedAt: 0 };
+let registeredVoiceHotkey = "";
+let hotkeyCaptureActive = false;
+
 const logPath = path.join(__dirname, "overlay-debug.log");
 const userDataPath = path.join(__dirname, ".overlay-user-data");
 const syncConfigPath = path.join(__dirname, "sync-client-config.json");
@@ -31,7 +41,42 @@ app.commandLine.appendSwitch("disable-features", "NetworkServiceSandbox");
 app.commandLine.appendSwitch("no-sandbox");
 
 function log(message) {
-  fs.appendFileSync(logPath, `${new Date().toISOString()} ${message}\n`);
+  try {
+    fs.appendFileSync(logPath, `${new Date().toISOString()} ${message}\n`);
+  } catch {}
+}
+
+const settingsStore = createSettingsStore(windowStateDirectory, log);
+let currentSettings = settingsStore.load();
+
+function dispatchVoiceTrigger() {
+  if (hotkeyCaptureActive) return;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("overlay:voice-trigger");
+  }
+}
+
+const winHotkeyWatcher = createWinHotkeyWatcher({
+  onTrigger: () => dispatchVoiceTrigger(),
+  logger: log
+});
+
+const liveClientMonitor = createLiveClientMonitor({
+  getSettings: () => currentSettings,
+  onUpdate: state => {
+    latestLiveState = state;
+    sendToAllWindows("overlay:live-state", state);
+  },
+  logger: log
+});
+
+function sendToAllWindows(channel, payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channel, payload);
+  }
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.webContents.send(channel, payload);
+  }
 }
 
 function defaultWindowPosition() {
@@ -195,6 +240,77 @@ function updateMousePassthroughConfig(config) {
   }
 }
 
+function registerDynamicHotkeys() {
+  if (registeredVoiceHotkey) {
+    try { globalShortcut.unregister(registeredVoiceHotkey); } catch {}
+    registeredVoiceHotkey = "";
+  }
+  winHotkeyWatcher.stop();
+
+  if (currentSettings.voiceEnabled && currentSettings.voiceHotkey) {
+    if (isNativeHotkey(currentSettings.voiceHotkey)) {
+      const ok = winHotkeyWatcher.start(currentSettings.voiceHotkey);
+      if (ok) {
+        registeredVoiceHotkey = currentSettings.voiceHotkey;
+        log(`registered native voice hotkey: ${registeredVoiceHotkey}`);
+      } else {
+        log(`failed to register native voice hotkey: ${currentSettings.voiceHotkey}`);
+      }
+    } else {
+      try {
+        const ok = globalShortcut.register(currentSettings.voiceHotkey, () => {
+          dispatchVoiceTrigger();
+        });
+        if (ok) {
+          registeredVoiceHotkey = currentSettings.voiceHotkey;
+          log(`registered voice hotkey: ${registeredVoiceHotkey}`);
+        } else {
+          log(`failed to register voice hotkey: ${currentSettings.voiceHotkey}`);
+        }
+      } catch (error) {
+        log(`voice hotkey error: ${error.message || error}`);
+      }
+    }
+  }
+}
+
+function openSettingsWindow() {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.show();
+    settingsWindow.focus();
+    return;
+  }
+
+  settingsWindow = new BrowserWindow({
+    width: 440,
+    height: 670,
+    minWidth: 380,
+    minHeight: 520,
+    title: "롤 스펠 오버레이 설정",
+    backgroundColor: "#0c111b",
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  });
+
+  settingsWindow.on("app-command", (event, cmd) => {
+    if (cmd === "browser-backward" || cmd === "browser-forward") {
+      event.preventDefault();
+    }
+  });
+
+  settingsWindow.on("closed", () => {
+    hotkeyCaptureActive = false;
+    settingsWindow = null;
+  });
+
+  settingsWindow.loadFile("settings.html").catch(error => log(`settings load failed: ${error.stack}`));
+}
+
 function createWindow() {
   log("createWindow");
   const position = loadWindowPosition();
@@ -225,7 +341,12 @@ function createWindow() {
   mainWindow.setAlwaysOnTop(true, "screen-saver");
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   mainWindow.on("move", scheduleWindowPositionSave);
-  mainWindow.on("close", flushWindowPosition);
+  mainWindow.on("close", () => {
+    flushWindowPosition();
+    if (settingsWindow && !settingsWindow.isDestroyed()) {
+      settingsWindow.close();
+    }
+  });
   mainWindow.on("closed", () => {
     log("window closed");
     stopWindowDrag();
@@ -249,6 +370,14 @@ function createWindow() {
 
 app.whenReady().then(() => {
   log("app ready");
+
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    if (permission === "media" || permission === "audioCapture") {
+      return callback(true);
+    }
+    callback(false);
+  });
+
   createWindow();
 
   globalShortcut.register("Control+Shift+R", () => {
@@ -258,12 +387,17 @@ app.whenReady().then(() => {
     mainWindow.center();
   });
 
+  registerDynamicHotkeys();
+  liveClientMonitor.start();
+
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 
 app.on("will-quit", () => {
+  liveClientMonitor.stop();
+  winHotkeyWatcher.stop();
   stopWindowDrag();
   stopMousePassthroughTimer();
   flushWindowPosition();
@@ -332,3 +466,66 @@ ipcMain.handle("overlay:get-sync-config", () => {
   }
 });
 
+ipcMain.handle("overlay:open-settings", () => {
+  openSettingsWindow();
+});
+
+ipcMain.handle("overlay:get-settings", () => {
+  return currentSettings;
+});
+
+ipcMain.handle("overlay:save-settings", (_event, partial) => {
+  const prevRiotKey = currentSettings.riotApiKey;
+  const prevRiotRegion = currentSettings.riotRegion;
+  currentSettings = settingsStore.save(partial);
+  registerDynamicHotkeys();
+
+  if (prevRiotKey !== currentSettings.riotApiKey || prevRiotRegion !== currentSettings.riotRegion) {
+    liveClientMonitor.resetRiotLookup();
+  } else if (currentSettings.liveClientEnabled) {
+    liveClientMonitor.pollOnce();
+  }
+
+  sendToAllWindows("overlay:settings-updated", currentSettings);
+  return {
+    settings: currentSettings,
+    voiceHotkeyRegistered: Boolean(registeredVoiceHotkey)
+  };
+});
+
+ipcMain.handle("overlay:get-live-state", () => {
+  return latestLiveState;
+});
+
+ipcMain.handle("overlay:recognize-voice", async (_event, payload) => {
+  try {
+    const result = await recognizeVoiceAudio({
+      wavBase64: payload?.wavBase64,
+      settings: currentSettings,
+      lanes: payload?.lanes || latestLiveState?.lanes || [],
+      slots: payload?.slots || null
+    });
+    log(`voice recognized (${result.provider}): "${result.transcript}" -> ${result.commands.length} cmd(s)`);
+    return { ok: true, ...result };
+  } catch (error) {
+    log(`voice recognition failed: ${error.stack || error}`);
+    return { ok: false, error: String(error.message || error), transcript: "", commands: [] };
+  }
+});
+
+ipcMain.handle("overlay:test-voice-text", (_event, payload) => {
+  const transcript = String(payload?.text || "").trim();
+  const lanes = payload?.lanes || latestLiveState?.lanes || [];
+  const commands = parseVoiceCommands(transcript, { lanes, slots: payload?.slots || null });
+  if (commands.length > 0 && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("overlay:apply-voice-commands", {
+      transcript,
+      commands
+    });
+  }
+  return { ok: true, transcript, commands };
+});
+
+ipcMain.on("overlay:set-hotkey-capture", (_event, active) => {
+  hotkeyCaptureActive = Boolean(active);
+});

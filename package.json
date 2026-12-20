@@ -6,7 +6,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "sync-server": "node sync-server.js"
+    "sync-server": "node sync-server.js",
+    "test": "node --test tests/*.test.js"
   },
   "devDependencies": {
     "electron": "^43.0.0"

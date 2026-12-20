@@ -1,0 +1,237 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const { parseLiveGameData, resolveSpellInfo } = require("../lib/live-client");
+const { parseVoiceCommands } = require("../lib/voice-parser");
+const { createSettingsStore, sanitizeSettings } = require("../lib/settings");
+const { parseNativeHotkey, isNativeHotkey } = require("../lib/win-hotkey");
+
+test("resolveSpellInfo handles standard, Korean, and upgraded spells", () => {
+  assert.deepEqual(
+    resolveSpellInfo({ rawDisplayName: "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName", displayName: "점멸" }),
+    { id: "SummonerFlash", unleashed: false }
+  );
+  assert.deepEqual(
+    resolveSpellInfo({ rawDisplayName: "GeneratedTip_SummonerSpell_S12_SummonerTeleportUpgrade_DisplayName", displayName: "강화 순간이동" }),
+    { id: "SummonerTeleport", unleashed: true }
+  );
+  assert.deepEqual(
+    resolveSpellInfo({ rawDisplayName: "GeneratedTip_SummonerSpell_SummonerBoost_DisplayName", displayName: "정화" }),
+    { id: "SummonerBoost", unleashed: false }
+  );
+  assert.deepEqual(
+    resolveSpellInfo({ rawDisplayName: "GeneratedTip_SummonerSpell_SummonerExhaust_DisplayName", displayName: "탈진" }),
+    { id: "SummonerExhaust", unleashed: false }
+  );
+});
+
+test("parseLiveGameData extracts enemies, spells, boots, inspiration, and exact cosmic", () => {
+  const samplePayload = {
+    activePlayer: {
+      riotId: "MyPlayer#KR1",
+      summonerName: "MyPlayer"
+    },
+    gameData: {
+      gameTime: 690.4,
+      gameMode: "CLASSIC"
+    },
+    allPlayers: [
+      { riotId: "MyPlayer#KR1", team: "ORDER", position: "MIDDLE", championName: "아리" },
+      {
+        riotId: "EnemyTop#KR1",
+        team: "CHAOS",
+        position: "TOP",
+        championName: "아트록스",
+        rawChampionName: "game_character_displayname_Aatrox",
+        items: [{ itemID: 3158 }],
+        runes: { primaryRuneTree: { id: 8000 }, secondaryRuneTree: { id: 8400 } },
+        summonerSpells: {
+          summonerSpellOne: { rawDisplayName: "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName" },
+          summonerSpellTwo: { rawDisplayName: "GeneratedTip_SummonerSpell_S12_SummonerTeleportUpgrade_DisplayName" }
+        }
+      },
+      {
+        riotId: "EnemyJg#KR1",
+        team: "CHAOS",
+        position: "JUNGLE",
+        championName: "리 신",
+        rawChampionName: "game_character_displayname_LeeSin",
+        items: [],
+        runes: { primaryRuneTree: { id: 8000 }, secondaryRuneTree: { id: 8300 } },
+        summonerSpells: {
+          summonerSpellOne: { rawDisplayName: "GeneratedTip_SummonerSpell_SummonerSmite_DisplayName" },
+          summonerSpellTwo: { rawDisplayName: "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName" }
+        }
+      },
+      {
+        riotId: "EnemyMid#KR1",
+        team: "CHAOS",
+        position: "MIDDLE",
+        championName: "오리아나",
+        rawChampionName: "game_character_displayname_Orianna",
+        items: [{ itemID: 3171 }],
+        runes: { primaryRuneTree: { id: 8200 }, secondaryRuneTree: { id: 8300 } },
+        summonerSpells: {
+          summonerSpellOne: { rawDisplayName: "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName" },
+          summonerSpellTwo: { rawDisplayName: "GeneratedTip_SummonerSpell_SummonerTeleport_DisplayName" }
+        }
+      },
+      {
+        riotId: "EnemyAdc#KR1",
+        team: "CHAOS",
+        position: "BOTTOM",
+        championName: "카이사",
+        rawChampionName: "game_character_displayname_Kaisa",
+        items: [],
+        runes: { primaryRuneTree: { id: 8000 }, secondaryRuneTree: { id: 8300 } },
+        summonerSpells: {
+          summonerSpellOne: { rawDisplayName: "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName" },
+          summonerSpellTwo: { rawDisplayName: "GeneratedTip_SummonerSpell_SummonerBoost_DisplayName" }
+        }
+      },
+      {
+        riotId: "EnemySup#KR1",
+        team: "CHAOS",
+        position: "UTILITY",
+        championName: "노틸러스",
+        rawChampionName: "game_character_displayname_Nautilus",
+        items: [{ itemID: 3158 }],
+        runes: { primaryRuneTree: { id: 8400 }, secondaryRuneTree: { id: 8300 } },
+        summonerSpells: {
+          summonerSpellOne: { rawDisplayName: "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName" },
+          summonerSpellTwo: { rawDisplayName: "GeneratedTip_SummonerSpell_SummonerExhaust_DisplayName" }
+        }
+      }
+    ]
+  };
+
+  const exactCosmic = new Map([
+    ["enemymid#kr1", true],
+    ["enemyadc#kr1", false]
+  ]);
+
+  const parsed = parseLiveGameData(samplePayload, exactCosmic);
+  assert.equal(parsed.connected, true);
+  assert.equal(parsed.activeTeam, "ORDER");
+  assert.equal(parsed.lanes[0].championName, "아트록스");
+  assert.deepEqual(parsed.lanes[0].spells, ["SummonerFlash", "SummonerTeleport"]);
+  assert.equal(parsed.lanes[0].unleashedTeleport, true);
+  assert.equal(parsed.lanes[0].ionian, true);
+  assert.equal(parsed.lanes[0].crimsonLucidity, false);
+
+  assert.equal(parsed.lanes[1].championKey, "LeeSin");
+  assert.deepEqual(parsed.lanes[1].spells, ["SummonerFlash", "TopQuestTeleport"]);
+
+  assert.equal(parsed.lanes[2].championKey, "Orianna");
+  assert.equal(parsed.lanes[2].crimsonLucidity, true);
+  assert.equal(parsed.lanes[2].hasInspiration, true);
+  assert.equal(parsed.lanes[2].exactCosmic, true);
+
+  assert.equal(parsed.lanes[3].championKey, "Kaisa");
+  assert.equal(parsed.lanes[3].exactCosmic, false);
+
+  assert.equal(parsed.lanes[4].championKey, "Nautilus");
+  assert.deepEqual(parsed.lanes[4].spells, ["SummonerFlash", "SummonerExhaust"]);
+});
+
+test("parseVoiceCommands handles lanes, champion nicknames, disambiguation, multi-command, and cancel", () => {
+  const lanes = [
+    { laneIndex: 0, championName: "아트록스", championKey: "Aatrox" },
+    { laneIndex: 1, championName: "리 신", championKey: "LeeSin" },
+    { laneIndex: 2, championName: "오리아나", championKey: "Orianna" },
+    { laneIndex: 3, championName: "카이사", championKey: "Kaisa" },
+    { laneIndex: 4, championName: "노틸러스", championKey: "Nautilus" }
+  ];
+  const slots = [
+    [{ id: "SummonerFlash" }, { id: "SummonerDot" }],
+    [{ id: "SummonerFlash" }, { id: "TopQuestTeleport" }],
+    [{ id: "SummonerFlash" }, { id: "SummonerTeleport" }],
+    [{ id: "SummonerFlash" }, { id: "SummonerBoost" }],
+    [{ id: "SummonerFlash" }, { id: "SummonerExhaust" }]
+  ];
+
+  const c1 = parseVoiceCommands("미드 노플", { lanes, slots });
+  assert.equal(c1.length, 1);
+  assert.equal(c1[0].laneIndex, 2);
+  assert.equal(c1[0].spellId, "SummonerFlash");
+  assert.equal(c1[0].rowIndex, 2);
+  assert.equal(c1[0].slotIndex, 0);
+
+  const c2 = parseVoiceCommands("오리 노플", { lanes, slots });
+  assert.equal(c2.length, 1);
+  assert.equal(c2[0].laneIndex, 2);
+  assert.equal(c2[0].spellId, "SummonerFlash");
+
+  // "카사" disambiguates to Kaisa (ADC, lane 3) because Kaisa is on enemy team
+  const c3 = parseVoiceCommands("카사 정화 빠짐", { lanes, slots });
+  assert.equal(c3.length, 1);
+  assert.equal(c3[0].laneIndex, 3);
+  assert.equal(c3[0].spellId, "SummonerBoost");
+  assert.equal(c3[0].slotIndex, 1);
+
+  // "탑 텔" resolves to TopQuestTeleport on row 1 slot 1 when TOP holds Ignite instead of normal TP
+  const c4 = parseVoiceCommands("탑 텔 씀", { lanes, slots });
+  assert.equal(c4.length, 1);
+  assert.equal(c4[0].laneIndex, 0);
+  assert.equal(c4[0].rowIndex, 1);
+  assert.equal(c4[0].slotIndex, 1);
+
+  // Multi-command in one utterance
+  const c5 = parseVoiceCommands("미드 노플, 서폿 탈진", { lanes, slots });
+  assert.equal(c5.length, 2);
+  assert.equal(c5[0].lane, "MID");
+  assert.equal(c5[0].spellId, "SummonerFlash");
+  assert.equal(c5[1].lane, "SUP");
+  assert.equal(c5[1].spellId, "SummonerExhaust");
+
+  // Space-separated multi-command without comma
+  const c6 = parseVoiceCommands("오리 노플 노틸 탈진", { lanes, slots });
+  assert.equal(c6.length, 2);
+  assert.equal(c6[0].laneIndex, 2);
+  assert.equal(c6[1].laneIndex, 4);
+
+  // Cancel command
+  const c7 = parseVoiceCommands("미드 노플 취소", { lanes, slots });
+  assert.equal(c7.length, 1);
+  assert.equal(c7[0].action, "cancel");
+});
+
+test("settingsStore saves and reloads sanitized settings safely", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lol-overlay-test-"));
+  try {
+    const store = createSettingsStore(tmpDir);
+    const saved = store.save({
+      riotRegion: "INVALID",
+      voiceProvider: "groq",
+      voiceEnabled: true,
+      voiceMaxDurationMs: 99999
+    });
+    assert.equal(saved.riotRegion, "kr");
+    assert.equal(saved.voiceProvider, "groq");
+    assert.equal(saved.voiceEnabled, true);
+    assert.equal(saved.voiceMaxDurationMs, 8000);
+
+    const reloaded = store.load();
+    assert.equal(reloaded.voiceProvider, "groq");
+    assert.equal(sanitizeSettings({}).voiceHotkey, "F8");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("win-hotkey parses mouse side/middle buttons, modifiers, and CapsLock", () => {
+  assert.equal(isNativeHotkey("F8"), false);
+  assert.equal(isNativeHotkey("Mouse4"), true);
+  assert.equal(isNativeHotkey("Mouse5"), true);
+  assert.equal(isNativeHotkey("MouseMiddle"), true);
+  assert.equal(isNativeHotkey("Alt+Mouse4"), true);
+  assert.equal(isNativeHotkey("CapsLock"), true);
+
+  const parsed = parseNativeHotkey("Control+Alt+Mouse5");
+  assert.equal(parsed.mainVk, 0x06);
+  assert.deepEqual(parsed.modifierVks, [0x11, 0x12]);
+  assert.equal(parsed.isMouse, true);
+});

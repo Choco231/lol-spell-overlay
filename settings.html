@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>롤 스펠 오버레이 설정</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f18;
+      --card: #121826;
+      --line: rgba(255, 255, 255, 0.11);
+      --text: #eef4ff;
+      --muted: #98a6be;
+      --accent: #4cc9f0;
+      --ok: #38e07b;
+      --warn: #ffd166;
+      --danger: #ff5d73;
+      font-family: Inter, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 14px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+    }
+
+    .status-pill.connected {
+      color: #c8ffe0;
+      border-color: rgba(56, 224, 123, 0.45);
+      background: rgba(56, 224, 123, 0.12);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .status-pill.connected .dot {
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    .section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      margin: 0 0 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 7px 0;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      margin: 0;
+    }
+
+    .field {
+      display: grid;
+      gap: 4px;
+      margin: 8px 0;
+    }
+
+    .field label {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .field-inline {
+      display: grid;
+      grid-template-columns: 1fr 110px;
+      gap: 8px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: rgba(76, 201, 240, 0.7);
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .live-roster {
+      display: grid;
+      gap: 4px;
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 7px;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 11.5px;
+    }
+
+    .roster-row {
+      display: grid;
+      grid-template-columns: 36px 96px 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .roster-lane {
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .roster-champ {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .roster-tags {
+      color: var(--muted);
+      font-size: 11px;
+      text-align: right;
+    }
+
+    .test-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      padding: 7px 12px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      border-color: rgba(76, 201, 240, 0.65);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #38bdf8, #4361ee);
+      border-color: transparent;
+      color: #07101d;
+    }
+
+    .hotkey-btn {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+    }
+
+    .hotkey-btn:hover {
+      border-color: rgba(76, 201, 240, 0.65);
+    }
+
+    .hotkey-btn.capturing {
+      border-color: rgba(255, 209, 102, 0.95);
+      background: rgba(255, 209, 102, 0.14);
+      color: #ffe394;
+      box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.25);
+    }
+
+    .footer {
+      position: sticky;
+      bottom: 0;
+      background: rgba(11, 15, 24, 0.94);
+      padding: 10px 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-top: 1px solid var(--line);
+    }
+
+    .save-msg {
+      font-size: 12px;
+      color: var(--ok);
+      min-height: 18px;
+    }
+
+    .save-msg.error {
+      color: var(--danger);
+    }
+  </style>
+</head>
+<body>
+  <h1>
+    <span>오버레이 설정</span>
+    <span class="status-pill" id="liveBadge"><span class="dot"></span><span id="liveBadgeText">게임 대기 중</span></span>
+  </h1>
+
+  <section class="section">
+    <div class="section-title">
+      <span>1. 롤 실시간 API 자동 인식</span>
+      <span class="hint" id="cosmicStatusHint"></span>
+    </div>
+
+    <div class="row">
+      <label class="check"><input type="checkbox" id="liveClientEnabled"> Live Client API 연동 사용 (127.0.0.1:2999)</label>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="autoSpells"> 상대 스펠 · 강화 텔 자동 반영</label>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="autoIonian"> 아이오니아 장화(진홍빛 포함) 자동 반영</label>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="autoCosmicFromInspiration"> 영감(Inspiration) 룬 트리 감지 시 우주적 통찰력 자동 체크</label>
+    </div>
+
+    <div class="field-inline">
+      <div class="field">
+        <label for="riotApiKey">Riot API 키 (선택 · 입력 시 우주적 통찰력 100% 정확 조회)</label>
+        <input type="password" id="riotApiKey" placeholder="RGAPI-... (비워두면 영감 트리 자동 체크 사용)">
+      </div>
+      <div class="field">
+        <label for="riotRegion">서버</label>
+        <select id="riotRegion">
+          <option value="kr">KR</option>
+          <option value="jp1">JP</option>
+          <option value="na1">NA</option>
+          <option value="euw1">EUW</option>
+          <option value="eun1">EUNE</option>
+          <option value="oc1">OCE</option>
+          <option value="tw2">TW</option>
+          <option value="vn2">VN</option>
+          <option value="sg2">SG</option>
+        </select>
+      </div>
+    </div>
+    <div class="hint">API 키는 Git 폴더 밖의 Windows 로컬 앱 폴더(%LOCALAPPDATA%)에만 안전하게 저장됩니다.</div>
+
+    <div class="live-roster" id="liveRoster">
+      <div class="hint">롤 인게임에 진입하면 상대 5명 챔피언·스펠·아이오니아·룬 상태가 여기에 표시됩니다.</div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-title">
+      <span>2. 마이크 음성 인식 (Push-to-Talk)</span>
+    </div>
+
+    <div class="row">
+      <label class="check"><input type="checkbox" id="voiceEnabled"> 단축키 음성 인식 사용 (PC 부하 0% 경량 API)</label>
+    </div>
+
+    <div class="field-inline">
+      <div class="field">
+        <label for="voiceProvider">음성 엔진</label>
+        <select id="voiceProvider">
+          <option value="gemini">Gemini Flash (추천 · 무료 티어 가능 · 줄임말 최강)</option>
+          <option value="groq">Groq Whisper Turbo (초고속 · 무료 티어)</option>
+          <option value="openai">OpenAI Whisper / Transcribe</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="voiceHotkeyBtn">단축키 (클릭 후 키/마우스 누르기)</label>
+        <button type="button" class="hotkey-btn" id="voiceHotkeyBtn">F8</button>
+      </div>
+    </div>
+    <div class="hint" id="voiceHotkeyHint">키보드 단축키뿐 아니라 마우스 옆버튼(Mouse4/Mouse5)·휠 클릭도 바로 지정할 수 있습니다.</div>
+
+    <div class="field">
+      <label for="voiceApiKey">음성 API 키</label>
+      <input type="password" id="voiceApiKey" placeholder="AIza.../AQ... (Gemini) / gsk_... (Groq) / sk-... (OpenAI)">
+    </div>
+
+    <div class="field-inline">
+      <div class="field">
+        <label for="voiceModel">모델명 (비워두면 기본 추천 모델)</label>
+        <input type="text" id="voiceModel" placeholder="기본값 자동 사용">
+      </div>
+      <div class="field" style="align-self: end;">
+        <label class="check" style="padding: 6px 0;"><input type="checkbox" id="voiceBeep"> 시작/완료음</label>
+      </div>
+    </div>
+    <div class="hint">단축키를 한 번 누르고 <b>"미드 노플"</b> 또는 <b>"오리 노플"</b>처럼 말하면 말이 끝나는 순간 자동 인식됩니다.</div>
+
+    <div class="field">
+      <label for="voiceTestInput">명령어 파서 즉시 테스트 (API 키 없이 테스트 가능)</label>
+      <div class="test-row">
+        <input type="text" id="voiceTestInput" placeholder="예: 미드 노플 / 오리 노플 / 서폿 탈진">
+        <button type="button" id="voiceTestBtn">적용 테스트</button>
+      </div>
+      <div class="hint" id="voiceTestResult"></div>
+    </div>
+  </section>
+
+  <div class="footer">
+    <div class="save-msg" id="saveMsg"></div>
+    <button type="button" class="primary" id="saveBtn">설정 저장</button>
+  </div>
+
+  <script>
+    const LANES = ["TOP", "JUG", "MID", "ADC", "SUP"];
+    const COSMIC_STATUS_LABELS = {
+      exact: "Riot API 정확 룬 조회 완료",
+      "no-key": "영감 트리 자동 추정 모드",
+      "invalid-key": "Riot API 키 만료/오류 (영감 추정으로 동작)",
+      "not-in-spectator": "관전 API 미지원 모드 (영감 추정으로 동작)",
+      fetching: "Riot API 룬 조회 중...",
+      error: "Riot API 조회 실패 (영감 추정으로 동작)",
+      idle: "",
+      disabled: "연동 꺼짐"
+    };
+
+    const $ = id => document.getElementById(id);
+    let currentVoiceHotkey = "F8";
+    let capturingVoiceHotkey = false;
+
+    function formatHotkeyLabel(value) {
+      const raw = String(value || "").trim();
+      if (!raw) return "미지정";
+      return raw
+        .replace(/\bMouse4\b/i, "마우스 옆버튼1 (Mouse4)")
+        .replace(/\bMouse5\b/i, "마우스 옆버튼2 (Mouse5)")
+        .replace(/\bMouseMiddle\b/i, "마우스 휠 클릭 (Mouse3)");
+    }
+
+    function updateHotkeyButtons() {
+      const vBtn = $("voiceHotkeyBtn");
+      vBtn.classList.toggle("capturing", capturingVoiceHotkey);
+      vBtn.textContent = capturingVoiceHotkey
+        ? "키 / 마우스 버튼 누르기... (Esc 취소)"
+        : formatHotkeyLabel(currentVoiceHotkey);
+    }
+
+    function startHotkeyCapture() {
+      if (capturingVoiceHotkey) {
+        stopHotkeyCapture();
+        return;
+      }
+      capturingVoiceHotkey = true;
+      window.overlayAPI.setHotkeyCapture(true);
+      updateHotkeyButtons();
+    }
+
+    function stopHotkeyCapture() {
+      if (!capturingVoiceHotkey) return;
+      capturingVoiceHotkey = false;
+      window.overlayAPI.setHotkeyCapture(false);
+      updateHotkeyButtons();
+    }
+
+    function buildModifierPrefix(event) {
+      const mods = [];
+      if (event.ctrlKey) mods.push("Control");
+      if (event.altKey) mods.push("Alt");
+      if (event.shiftKey) mods.push("Shift");
+      return mods;
+    }
+
+    function keyEventToAccelerator(event) {
+      const code = event.code || "";
+      const key = event.key || "";
+
+      // Ignore standalone modifier key presses
+      if (["Control", "Shift", "Alt", "Meta", "Process"].includes(key)) return null;
+
+      let mainKey = "";
+      if (/^F([1-9]|1\d|2[0-4])$/.test(code)) {
+        mainKey = code;
+      } else if (/^Key([A-Z])$/.test(code)) {
+        mainKey = code.slice(3);
+      } else if (/^Digit(\d)$/.test(code)) {
+        mainKey = code.slice(5);
+      } else if (/^Numpad(\d)$/.test(code)) {
+        mainKey = `num${code.slice(6)}`;
+      } else {
+        const map = {
+          Space: "Space",
+          Tab: "Tab",
+          CapsLock: "CapsLock",
+          Backquote: "`",
+          Minus: "-",
+          Equal: "=",
+          BracketLeft: "[",
+          BracketRight: "]",
+          Backslash: "\\",
+          Semicolon: ";",
+          Quote: "'",
+          Comma: ",",
+          Period: ".",
+          Slash: "/",
+          Insert: "Insert",
+          Delete: "Delete",
+          Home: "Home",
+          End: "End",
+          PageUp: "PageUp",
+          PageDown: "PageDown",
+          ArrowUp: "Up",
+          ArrowDown: "Down",
+          ArrowLeft: "Left",
+          ArrowRight: "Right",
+          ScrollLock: "ScrollLock",
+          Pause: "Pause"
+        };
+        mainKey = map[code] || "";
+      }
+
+      if (!mainKey) return null;
+      const mods = buildModifierPrefix(event);
+      return [...mods, mainKey].join("+");
+    }
+
+    function mouseButtonToAccelerator(event) {
+      const buttonMap = {
+        1: "MouseMiddle",
+        3: "Mouse4",
+        4: "Mouse5"
+      };
+      const mouseKey = buttonMap[event.button];
+      if (!mouseKey) return null;
+      const mods = buildModifierPrefix(event);
+      return [...mods, mouseKey].join("+");
+    }
+
+    async function init() {
+      const settings = await window.overlayAPI.getSettings();
+      applySettingsToForm(settings);
+
+      const live = await window.overlayAPI.getLiveState();
+      renderLiveState(live);
+
+      window.overlayAPI.onLiveState(renderLiveState);
+      window.overlayAPI.onSettingsUpdated(applySettingsToForm);
+
+      $("voiceHotkeyBtn").addEventListener("click", () => startHotkeyCapture());
+
+      window.addEventListener("keydown", event => {
+        if (!capturingVoiceHotkey) return;
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (event.key === "Escape") {
+          stopHotkeyCapture();
+          return;
+        }
+
+        const acc = keyEventToAccelerator(event);
+        if (!acc) return;
+
+        currentVoiceHotkey = acc;
+        $("voiceHotkeyHint").textContent = `지정됨: ${formatHotkeyLabel(acc)} (아래 '설정 저장'을 눌러 적용)`;
+        stopHotkeyCapture();
+      }, true);
+
+      const handleCaptureMouse = event => {
+        if (!capturingVoiceHotkey) return;
+
+        if (event.button === 0) {
+          if (!event.target.closest("#voiceHotkeyBtn")) {
+            stopHotkeyCapture();
+          }
+          return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (event.button === 2) {
+          $("voiceHotkeyHint").textContent = "마우스 우클릭은 롤 이동키라 지정 불가합니다. 옆버튼(Mouse4/5)이나 휠 클릭을 눌러주세요.";
+          return;
+        }
+
+        const acc = mouseButtonToAccelerator(event);
+        if (!acc) return;
+        currentVoiceHotkey = acc;
+        $("voiceHotkeyHint").textContent = `지정됨: ${formatHotkeyLabel(acc)} (아래 '설정 저장'을 눌러 적용)`;
+        stopHotkeyCapture();
+      };
+
+      window.addEventListener("mousedown", handleCaptureMouse, true);
+      window.addEventListener("auxclick", event => {
+        if (capturingVoiceHotkey) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }, true);
+      window.addEventListener("mouseup", event => {
+        if (capturingVoiceHotkey && event.button >= 1) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }, true);
+      window.addEventListener("contextmenu", event => {
+        if (capturingVoiceHotkey) event.preventDefault();
+      }, true);
+      window.addEventListener("blur", stopHotkeyCapture);
+
+      $("saveBtn").addEventListener("click", saveForm);
+      $("voiceTestBtn").addEventListener("click", runVoiceTextTest);
+      $("voiceTestInput").addEventListener("keydown", event => {
+        if (event.key === "Enter") runVoiceTextTest();
+      });
+    }
+
+    function applySettingsToForm(settings) {
+      if (!settings) return;
+      $("liveClientEnabled").checked = settings.liveClientEnabled !== false;
+      $("autoSpells").checked = settings.autoSpells !== false;
+      $("autoIonian").checked = settings.autoIonian !== false;
+      $("autoCosmicFromInspiration").checked = settings.autoCosmicFromInspiration !== false;
+      $("riotApiKey").value = settings.riotApiKey || "";
+      $("riotRegion").value = settings.riotRegion || "kr";
+
+      $("voiceEnabled").checked = Boolean(settings.voiceEnabled);
+      $("voiceProvider").value = settings.voiceProvider || "gemini";
+      currentVoiceHotkey = settings.voiceHotkey || "F8";
+      $("voiceApiKey").value = settings.voiceApiKey || "";
+      $("voiceModel").value = settings.voiceModel || "";
+      $("voiceBeep").checked = settings.voiceBeep !== false;
+      updateHotkeyButtons();
+    }
+
+    async function saveForm() {
+      stopHotkeyCapture();
+      const payload = {
+        liveClientEnabled: $("liveClientEnabled").checked,
+        autoSpells: $("autoSpells").checked,
+        autoIonian: $("autoIonian").checked,
+        autoCosmicFromInspiration: $("autoCosmicFromInspiration").checked,
+        riotApiKey: $("riotApiKey").value.trim(),
+        riotRegion: $("riotRegion").value,
+        voiceEnabled: $("voiceEnabled").checked,
+        voiceProvider: $("voiceProvider").value,
+        voiceHotkey: currentVoiceHotkey || "F8",
+        voiceApiKey: $("voiceApiKey").value.trim(),
+        voiceModel: $("voiceModel").value.trim(),
+        voiceBeep: $("voiceBeep").checked
+      };
+
+      const res = await window.overlayAPI.saveSettings(payload);
+      if (payload.voiceEnabled && !res.voiceHotkeyRegistered) {
+        showMessage(`저장됨 (경고: 단축키 "${payload.voiceHotkey}" 등록 실패)`, true);
+      } else {
+        showMessage("설정이 저장되었습니다.");
+      }
+    }
+
+    async function runVoiceTextTest() {
+      const text = $("voiceTestInput").value.trim();
+      if (!text) return;
+      const res = await window.overlayAPI.testVoiceText({ text });
+      if (!res.commands || res.commands.length === 0) {
+        $("voiceTestResult").textContent = `인식된 명령 없음: "${text}" (예: "미드 노플", "서폿 탈진")`;
+        return;
+      }
+      const summary = res.commands
+        .map(c => `${c.lane} ${c.spellId.replace("Summoner", "")} (${c.action})`)
+        .join(", ");
+      $("voiceTestResult").textContent = `적용 완료: ${summary}`;
+    }
+
+    function formatClock(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const m = Math.floor(s / 60);
+      return `${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    }
+
+    function renderLiveState(live) {
+      const badge = $("liveBadge");
+      const badgeText = $("liveBadgeText");
+      const roster = $("liveRoster");
+      const cosmicHint = $("cosmicStatusHint");
+
+      cosmicHint.textContent = COSMIC_STATUS_LABELS[live?.exactCosmicStatus] || "";
+
+      if (!live?.connected) {
+        badge.classList.remove("connected");
+        badgeText.textContent = live?.disabled ? "API 꺼짐" : "게임 대기 중";
+        roster.innerHTML = `<div class="hint">롤 인게임에 진입하면 상대 5명 챔피언·스펠·아이오니아·룬 상태가 여기에 표시됩니다.</div>`;
+        return;
+      }
+
+      badge.classList.add("connected");
+      badgeText.textContent = `연결됨 · ${formatClock(live.gameTime)}`;
+
+      const rows = (live.lanes || []).map((lane, idx) => {
+        const tags = [];
+        if (lane.crimsonLucidity) tags.push("진홍빛장화(+20)");
+        else if (lane.ionian) tags.push("아이오니아(+10)");
+        if (lane.exactCosmic === true) tags.push("우통(정확)");
+        else if (lane.exactCosmic === false) tags.push("우통X");
+        else if (lane.hasInspiration) tags.push("영감트리");
+        if (lane.unleashedTeleport) tags.push("강화텔");
+
+        return `
+          <div class="roster-row">
+            <span class="roster-lane">${LANES[idx]}</span>
+            <span class="roster-champ">${escapeHtml(lane.championName || "-")}</span>
+            <span class="roster-tags">${escapeHtml(tags.join(" · ") || "-")}</span>
+          </div>
+        `;
+      });
+      roster.innerHTML = rows.join("");
+    }
+
+    function showMessage(text, isError = false) {
+      const el = $("saveMsg");
+      el.textContent = text;
+      el.classList.toggle("error", isError);
+      clearTimeout(showMessage._t);
+      showMessage._t = setTimeout(() => { el.textContent = ""; }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    init();
+  </script>
+</body>
+</html>
