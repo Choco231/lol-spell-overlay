@@ -11,7 +11,7 @@ const { createSettingsStore, sanitizeSettings } = require("../lib/settings");
 const { parseNativeHotkey, isNativeHotkey } = require("../lib/win-hotkey");
 const { resolveTriggerEntries, buildMultiComboWatcherScript } = require("../lib/win-key-watcher");
 const { buildVisionPrompt, parseVisionSpellOutput } = require("../lib/vision-analyzer");
-const { createAutoCaptureDeduplicator } = require("../lib/auto-capture-manager");
+const { createAutoCaptureDeduplicator, createAutoCaptureManager } = require("../lib/auto-capture-manager");
 
 test("resolveSpellInfo handles standard, Korean, and upgraded spells", () => {
   assert.deepEqual(
@@ -458,4 +458,53 @@ test("win-key-watcher resolves 1-to-3 key keyboard/mouse combos, raw VK codes, a
   const singleEntry = resolveTriggerEntries(["Tab+MouseLeft"]);
   const psScript = buildMultiComboWatcherScript(singleEntry);
   assert.match(psScript, /\[PSCustomObject\]@\{\s*Name\s*=\s*"Tab\+MouseLeft";\s*Vks\s*=\s*\[int\[\]\]@\(9,1\)\s*\}/);
+});
+
+test("autoCaptureManager takes one instant debounced snapshot per trigger and queues one follow-up if busy", async () => {
+  let captureCount = 0;
+  let lastForce = false;
+  let releaseFirst = null;
+  const statuses = [];
+  const detected = [];
+
+  const mgr = createAutoCaptureManager({
+    captureDelayMs: 25,
+    getSettings: () => ({ autoCaptureEnabled: true, autoCaptureRoi: { xPct: 0, yPct: 54, wPct: 36, hPct: 36 } }),
+    getLiveState: () => ({ connected: true, isAram: false, gameTime: 100, fetchedAt: Date.now(), lanes: [], allies: [] }),
+    captureWorker: {
+      captureRoi: async (_roi, opts) => {
+        captureCount += 1;
+        lastForce = Boolean(opts?.force);
+        return { changed: true, jpegBase64: "AAA=", capturedAt: Date.now() };
+      },
+      resetDiff: async () => {}
+    },
+    analyzeFn: async () => {
+      if (captureCount === 1) {
+        await new Promise(resolve => { releaseFirst = resolve; });
+        return { model: "mock", rawText: "2F@01:35", events: [{ laneIndex: 2, lane: "MID", spellId: "SummonerFlash", action: "start", chatTimestampSec: 95 }] };
+      }
+      return { model: "mock", rawText: "3F@01:38", events: [{ laneIndex: 3, lane: "ADC", spellId: "SummonerFlash", action: "start", chatTimestampSec: 98 }] };
+    },
+    onStatusChange: s => statuses.push(s.active),
+    onCommandsDetected: payload => detected.push(payload)
+  });
+
+  // Rapid double-trigger within debounce window -> only 1 snapshot
+  assert.equal(mgr.trigger("Tab+MouseLeft"), true);
+  assert.equal(mgr.trigger("Tab+MouseLeft"), true);
+  await new Promise(r => setTimeout(r, 60));
+  assert.equal(captureCount, 1);
+  assert.equal(lastForce, true);
+
+  // Another trigger while Vision #1 is in-flight -> queued follow-up
+  assert.equal(mgr.trigger("Tab+MouseLeft"), true);
+  releaseFirst();
+  await new Promise(r => setTimeout(r, 80));
+
+  assert.equal(captureCount, 2);
+  assert.equal(detected.length, 2);
+  assert.equal(statuses[0], true);
+  assert.equal(statuses[statuses.length - 1], false);
+  mgr.stopAll();
 });

@@ -574,17 +574,16 @@
 
   <section class="section">
     <div class="section-title">
-      <span>2. 행동 감지 자동 화면 캡처 · 음성 결합 (실험 브랜치)</span>
+      <span>2. 트리거 즉시 화면 캡처 · 채팅 판독 (실험 브랜치)</span>
       <span class="hint" id="autoCapBadge">대기 중</span>
     </div>
 
     <div class="check-list">
-      <label class="check"><input type="checkbox" id="autoCaptureEnabled"> 키보드/마우스 행동 감지 시 21초간 채팅창 자동 캡처 (3초 간격 · 변화 있을 때만 분석)</label>
-      <label class="check"><input type="checkbox" id="autoCaptureVoiceEnabled"> 21초 감지 중 말소리(VAD) 자동 음성 인식 결합 (말소리 없으면 API 호출 0회)</label>
+      <label class="check"><input type="checkbox" id="autoCaptureEnabled"> 트리거 조합을 누르면 즉시 채팅창 1장 스샷 후 Vision AI 판독 (음성 미사용 · 1회 1장)</label>
     </div>
 
     <div class="field">
-      <label>21초 감지를 시작할 행동 트리거 조합 (최대 3개 키/마우스 조합 · 복수 등록 가능 · 롤 조작 가로채기 없음)</label>
+      <label>즉시 스샷을 찍을 트리거 조합 (최대 3개 키/마우스 조합 · 복수 등록 가능 · 롤 조작 가로채기 없음)</label>
       <div class="trigger-chips" id="triggerComboList"></div>
 
       <div class="combo-recorder" id="comboRecorder">
@@ -635,7 +634,7 @@
     <div class="field">
       <label for="autoCaptureBackgroundPollSec">키 안 눌러도 채팅 변화 감시 (팀원 핑 자동 포착 · 주의: 반투명 채팅 배경 때문에 호출량 크게 증가)</label>
       <select id="autoCaptureBackgroundPollSec">
-        <option value="0">끄기 (추천 · 트리거 조합 누를 때만 21초 감시)</option>
+        <option value="0">끄기 (추천 · 트리거 조합 누를 때만 즉시 1장 캡처)</option>
         <option value="6">켜기 · 6초마다 감시 (판당 ~250회 추가 · 비용 급증 주의)</option>
         <option value="10">켜기 · 10초마다 감시 (판당 ~150회 추가 · 비용 증가 주의)</option>
       </select>
@@ -680,7 +679,7 @@
         <img id="roiPreviewImg" alt="캡처 영역 미리보기">
         <div class="hint" id="roiPreviewResult"></div>
       </div>
-      <div class="hint">Tip: 롤 설정 → 인터페이스 → 채팅 → <b>타임스탬프 표시</b>를 켜두면 21초 뒤에 캡처돼도 쿨타임 오차가 거의 0초입니다. (롤 화면은 <b>테두리 없음</b> 권장)</div>
+      <div class="hint">Tip: 롤 설정 → 인터페이스 → 채팅 → <b>타임스탬프 표시</b>를 켜두면 채팅 시각 기준으로 쿨타임 오차가 거의 0초입니다. (롤 화면은 <b>테두리 없음</b> 권장)</div>
     </div>
   </section>
 
@@ -1042,18 +1041,18 @@
         $("totalCostText").textContent = `월 약 ${total.toLocaleString()}원`;
       }
 
-      // Section 2 Vision cost preview: base trigger ~25 frames/game + background poll (30min game, semi-transparent chat moves with map)
+      // Section 2 Vision cost preview: single-shot trigger (~12 shots/game) + optional background poll
       const vModel = $("autoCaptureVisionModel").value;
       const vEffort = $("autoCaptureReasoningEffort").value;
       const bgPollSec = Number($("autoCaptureBackgroundPollSec").value || 0);
       const bgFramesPerGame = bgPollSec > 0 ? Math.round((1800 / bgPollSec) * 0.85) : 0;
-      const framesPerGame = 25 + bgFramesPerGame;
+      const framesPerGame = 12 + bgFramesPerGame;
       const framesPerMonth = framesPerGame * 300;
 
       $("autoCaptureReasoningEffort").disabled = !vModel.startsWith("openai:");
       $("visionCallsLabel").textContent = bgPollSec > 0
         ? `화면 Vision 1회 / 1판(백그라운드 포함 ~${framesPerGame}회)`
-        : `화면 Vision 1회 / 1판(트리거 전용 ~${framesPerGame}회)`;
+        : `화면 Vision 1회 / 1판(트리거 즉시 1장 · ~${framesPerGame}회)`;
 
       const vEst = estimateLlmCost(vModel, vEffort, framesPerMonth, VISION_CALL_WON);
       const effectiveEffort = (vModel === "openai:gpt-6.2-sol" && vEffort === "none") ? "low 자동 적용" : vEffort;
@@ -1209,7 +1208,7 @@
         const el = $("autoCapBadge");
         if (!el) return;
         el.textContent = status?.active
-          ? `감지 중 (${status.triggerKey || "AUTO"})`
+          ? `스샷 판독 중 (${status.triggerKey || "AUTO"})`
           : "대기 중";
       });
 
@@ -1356,10 +1355,9 @@
       $("voiceBeep").checked = settings.voiceBeep !== false;
 
       $("autoCaptureEnabled").checked = settings.autoCaptureEnabled !== false;
-      $("autoCaptureVoiceEnabled").checked = settings.autoCaptureVoiceEnabled !== false;
       currentTriggerCombos = Array.isArray(settings.autoCaptureTriggerKeys)
         ? settings.autoCaptureTriggerKeys.slice()
-        : ["Tab+MouseLeft", "Enter", "G+MouseLeft"];
+        : ["Tab+MouseLeft"];
       renderTriggerCombos();
       updateComboRecorderUI();
       const vSelect = $("autoCaptureVisionModel");
@@ -1444,7 +1442,7 @@
         openaiApiKey,
         voiceBeep: $("voiceBeep").checked,
         autoCaptureEnabled: $("autoCaptureEnabled").checked,
-        autoCaptureVoiceEnabled: $("autoCaptureVoiceEnabled").checked,
+        autoCaptureVoiceEnabled: false,
         autoCaptureTriggerKeys,
         autoCaptureVisionModel: $("autoCaptureVisionModel").value,
         autoCaptureReasoningEffort: $("autoCaptureReasoningEffort").value,

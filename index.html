@@ -951,32 +951,12 @@
       voiceMaxDurationMs: 3500,
       voiceSilenceMs: 450,
       voiceBeep: true,
-      autoCaptureEnabled: true,
-      autoCaptureVoiceEnabled: true
+      autoCaptureEnabled: true
     };
 
     const autoCaptureState = {
       active: false,
-      endsAt: 0,
-      triggerKey: "",
-      voiceEnabled: false
-    };
-
-    const autoVoiceListener = {
-      running: false,
-      stream: null,
-      audioCtx: null,
-      source: null,
-      processor: null,
-      sampleRate: 48000,
-      preBuffer: [],
-      speechChunks: [],
-      inSpeech: false,
-      loudFrames: 0,
-      peakRms: 0,
-      speechStartedAt: 0,
-      lastSpeechAt: 0,
-      inFlight: false
+      triggerKey: ""
     };
 
     const liveState = {
@@ -1105,9 +1085,7 @@
         autoCapBanner.classList.remove("active");
         return;
       }
-      const remSec = Math.max(1, Math.ceil((autoCaptureState.endsAt - Date.now()) / 1000));
-      const modeLabel = autoCaptureState.voiceEnabled ? "녹화·음성" : "화면 녹화";
-      autoCapBannerText.textContent = `${modeLabel} 중 ${remSec}s`;
+      autoCapBannerText.textContent = "스샷 판독 중...";
       autoCapBanner.classList.add("active");
     }
 
@@ -1115,161 +1093,13 @@
       const wasActive = autoCaptureState.active;
       const nextActive = Boolean(status?.active);
       autoCaptureState.active = nextActive;
-      autoCaptureState.endsAt = Number(status?.endsAt || 0);
       autoCaptureState.triggerKey = String(status?.triggerKey || "");
-      autoCaptureState.voiceEnabled = Boolean(status?.voiceEnabled);
       updateLiveIndicator();
       updateAutoCapBanner();
 
       if (!wasActive && nextActive) {
-        playVoiceTone(740, 60);
-      } else if (wasActive && !nextActive) {
-        playVoiceTone(520, 60);
+        playVoiceTone(740, 55);
       }
-
-      if (autoCaptureState.active && autoCaptureState.voiceEnabled && !voiceRecorder.listening && !voiceRecorder.starting) {
-        startAutoVoiceWindow();
-      } else if (!autoCaptureState.active) {
-        stopAutoVoiceWindow(true);
-      }
-    }
-
-    async function startAutoVoiceWindow() {
-      if (autoVoiceListener.running) return;
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
-        });
-        // If window already ended while waiting for mic, close immediately
-        if (!autoCaptureState.active || voiceRecorder.listening) {
-          stream.getTracks().forEach(t => t.stop());
-          return;
-        }
-
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const audioCtx = new AudioCtx();
-        const source = audioCtx.createMediaStreamSource(stream);
-        const processor = audioCtx.createScriptProcessor(4096, 1, 1);
-
-        autoVoiceListener.running = true;
-        autoVoiceListener.stream = stream;
-        autoVoiceListener.audioCtx = audioCtx;
-        autoVoiceListener.source = source;
-        autoVoiceListener.processor = processor;
-        autoVoiceListener.sampleRate = audioCtx.sampleRate || 48000;
-        autoVoiceListener.preBuffer = [];
-        autoVoiceListener.speechChunks = [];
-        autoVoiceListener.inSpeech = false;
-        autoVoiceListener.loudFrames = 0;
-        autoVoiceListener.peakRms = 0;
-        autoVoiceListener.speechStartedAt = 0;
-        autoVoiceListener.lastSpeechAt = 0;
-
-        processor.onaudioprocess = event => {
-          if (!autoVoiceListener.running || voiceRecorder.listening) return;
-          const input = new Float32Array(event.inputBuffer.getChannelData(0));
-          let sumSq = 0;
-          for (let i = 0; i < input.length; i++) sumSq += input[i] * input[i];
-          const rms = Math.sqrt(sumSq / input.length);
-          const now = Date.now();
-
-          if (!autoVoiceListener.inSpeech) {
-            autoVoiceListener.preBuffer.push(input);
-            if (autoVoiceListener.preBuffer.length > 6) autoVoiceListener.preBuffer.shift();
-            if (rms > 0.032) {
-              autoVoiceListener.loudFrames += 1;
-              autoVoiceListener.peakRms = Math.max(autoVoiceListener.peakRms, rms);
-              // Require >= 3 consecutive loud frames (~250ms) to ignore keyboard/mouse clicks
-              if (autoVoiceListener.loudFrames >= 3) {
-                autoVoiceListener.inSpeech = true;
-                autoVoiceListener.speechStartedAt = now - 250;
-                autoVoiceListener.lastSpeechAt = now;
-                autoVoiceListener.speechChunks = [...autoVoiceListener.preBuffer];
-                autoVoiceListener.preBuffer = [];
-              }
-            } else {
-              autoVoiceListener.loudFrames = 0;
-              autoVoiceListener.peakRms = 0;
-            }
-          } else {
-            autoVoiceListener.speechChunks.push(input);
-            autoVoiceListener.peakRms = Math.max(autoVoiceListener.peakRms, rms);
-            if (rms > 0.022) {
-              autoVoiceListener.lastSpeechAt = now;
-            }
-            const speechDuration = now - autoVoiceListener.speechStartedAt;
-            const silenceDuration = now - autoVoiceListener.lastSpeechAt;
-            if ((speechDuration >= 500 && silenceDuration >= 650) || speechDuration >= 4500) {
-              flushAutoVoiceSegment();
-            }
-          }
-        };
-
-        source.connect(processor);
-        processor.connect(audioCtx.destination);
-      } catch {
-        stopAutoVoiceWindow(false);
-      }
-    }
-
-    function flushAutoVoiceSegment() {
-      if (!autoVoiceListener.inSpeech || autoVoiceListener.speechChunks.length === 0) {
-        autoVoiceListener.inSpeech = false;
-        autoVoiceListener.speechChunks = [];
-        return;
-      }
-      const chunks = autoVoiceListener.speechChunks;
-      const sampleRate = autoVoiceListener.sampleRate;
-      const startedAtMs = autoVoiceListener.speechStartedAt || Date.now();
-      const peakRms = autoVoiceListener.peakRms;
-      autoVoiceListener.inSpeech = false;
-      autoVoiceListener.loudFrames = 0;
-      autoVoiceListener.peakRms = 0;
-      autoVoiceListener.speechChunks = [];
-      autoVoiceListener.speechStartedAt = 0;
-
-      if (autoVoiceListener.inFlight || peakRms < 0.036) return;
-      autoVoiceListener.inFlight = true;
-
-      const wavBase64 = encodeWavBase64(chunks, sampleRate, 16000);
-      window.overlayAPI.recognizeVoice({
-        wavBase64,
-        lanes: liveState.lanes,
-        slots: state.slots,
-        fromAutoWindow: true
-      }).then(result => {
-        if (result?.ok && Array.isArray(result.commands) && result.commands.length > 0) {
-          applyVoiceCommands(result.commands, result.transcript || "", {
-            startedAtMs,
-            source: "auto-voice"
-          });
-        }
-      }).catch(() => {}).finally(() => {
-        autoVoiceListener.inFlight = false;
-      });
-    }
-
-    function stopAutoVoiceWindow(shouldFlush = false) {
-      if (shouldFlush && autoVoiceListener.inSpeech) {
-        flushAutoVoiceSegment();
-      }
-      autoVoiceListener.running = false;
-      autoVoiceListener.inSpeech = false;
-      autoVoiceListener.preBuffer = [];
-      autoVoiceListener.speechChunks = [];
-      try { autoVoiceListener.processor?.disconnect(); } catch {}
-      try { autoVoiceListener.source?.disconnect(); } catch {}
-      try { autoVoiceListener.stream?.getTracks().forEach(t => t.stop()); } catch {}
-      try { autoVoiceListener.audioCtx?.close(); } catch {}
-      autoVoiceListener.processor = null;
-      autoVoiceListener.source = null;
-      autoVoiceListener.stream = null;
-      autoVoiceListener.audioCtx = null;
     }
 
     function applyLiveState(next) {
