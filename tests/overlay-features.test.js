@@ -10,7 +10,12 @@ const { parseCompactGeminiOutput } = require("../lib/voice-stt");
 const { createSettingsStore, sanitizeSettings } = require("../lib/settings");
 const { parseNativeHotkey, isNativeHotkey } = require("../lib/win-hotkey");
 const { resolveTriggerEntries, buildMultiComboWatcherScript } = require("../lib/win-key-watcher");
-const { buildVisionPrompt, parseVisionSpellOutput } = require("../lib/vision-analyzer");
+const {
+  buildVisionPrompt,
+  parseVisionSpellOutput,
+  parseVisionTooltipCooldowns,
+  inferCosmicFromCooldown
+} = require("../lib/vision-analyzer");
 const { createAutoCaptureDeduplicator, createAutoCaptureManager } = require("../lib/auto-capture-manager");
 
 test("resolveSpellInfo handles standard, Korean, and upgraded spells", () => {
@@ -506,5 +511,97 @@ test("autoCaptureManager takes one instant debounced snapshot per trigger and qu
   assert.equal(detected.length, 2);
   assert.equal(statuses[0], true);
   assert.equal(statuses[statuses.length - 1], false);
+  mgr.stopAll();
+});
+
+test("tooltip cooldown parser and Cosmic Insight inference verify Inspiration lanes cleanly without false spell triggers", async () => {
+  // Ready-spell ping only (CD tag without used spell) must NOT trigger a used spell timer
+  assert.equal(parseVisionSpellOutput("CD:2F=254").length, 0);
+  const cds = parseVisionTooltipCooldowns("2F@03:30, CD:2F=254, CD:4E=240");
+  assert.equal(cds.length, 2);
+  assert.deepEqual(cds[0], { laneIndex: 2, lane: "MID", spellId: "SummonerFlash", observedCooldownSec: 254 });
+  assert.deepEqual(cds[1], { laneIndex: 4, lane: "SUP", spellId: "SummonerExhaust", observedCooldownSec: 240 });
+
+  // Used spell + CD together both parse cleanly
+  const used = parseVisionSpellOutput("2F@03:30, CD:2F=254");
+  assert.equal(used.length, 1);
+  assert.equal(used[0].laneIndex, 2);
+  assert.equal(used[0].spellId, "SummonerFlash");
+
+  // Exact math checks across boots & Cosmic Insight
+  assert.equal(inferCosmicFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 254, lane: { present: true, hasInspiration: true } })?.hasCosmic, true);
+  assert.equal(inferCosmicFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 300, lane: { present: true, hasInspiration: true } })?.hasCosmic, false);
+  assert.equal(inferCosmicFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 234, lane: { present: true, hasInspiration: true, ionian: true } })?.hasCosmic, true);
+  assert.equal(inferCosmicFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 273, lane: { present: true, hasInspiration: true, ionian: true } })?.hasCosmic, false);
+  assert.equal(inferCosmicFromCooldown({ laneIndex: 4, spellId: "SummonerExhaust", observedCooldownSec: 203, lane: { present: true, hasInspiration: true } })?.hasCosmic, true);
+  assert.equal(inferCosmicFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 112, lane: { present: true, hasInspiration: true } }), null); // remaining CD rejected
+  assert.equal(inferCosmicFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 254, lane: { present: true, hasInspiration: false } }), null); // non-Inspiration guard
+
+  // Auto-capture manager: 0-10m captures tooltip once for unverified Inspiration lane, skips after verified or > 10m
+  let gameTime = 180;
+  let tooltipCaptures = 0;
+  const receivedCosmic = [];
+  const mgr = createAutoCaptureManager({
+    captureDelayMs: 20,
+    getSettings: () => ({
+      autoCaptureEnabled: true,
+      autoCaptureRoi: { xPct: 0, yPct: 54, wPct: 36, hPct: 36 },
+      cosmicTooltipEnabled: true,
+      cosmicTooltipMaxGameSec: 600,
+      cosmicTooltipRoi: { xPct: 68, yPct: 48, wPct: 32, hPct: 36 }
+    }),
+    getLiveState: () => ({
+      connected: true,
+      isAram: false,
+      gameTime,
+      fetchedAt: Date.now(),
+      lanes: [
+        { laneIndex: 0, present: true, hasInspiration: false, exactCosmic: null },
+        { laneIndex: 1, present: true, hasInspiration: false, exactCosmic: null },
+        { laneIndex: 2, present: true, hasInspiration: true, exactCosmic: null },
+        { laneIndex: 3, present: true, hasInspiration: false, exactCosmic: null },
+        { laneIndex: 4, present: true, hasInspiration: false, exactCosmic: null }
+      ],
+      allies: []
+    }),
+    captureWorker: {
+      captureRoi: async roi => {
+        if (roi.xPct === 68) tooltipCaptures += 1;
+        return { changed: true, jpegBase64: "AAA=", capturedAt: Date.now() };
+      },
+      resetDiff: async () => {}
+    },
+    analyzeFn: async ({ tooltipJpegBase64 }) => ({
+      model: "mock",
+      rawText: tooltipJpegBase64 ? "CD:2F=300" : "-",
+      events: [],
+      cosmicUpdates: tooltipJpegBase64
+        ? [{ laneIndex: 2, lane: "MID", spellId: "SummonerFlash", observedCooldownSec: 300, hasCosmic: false }]
+        : []
+    }),
+    onCommandsDetected: payload => {
+      if (payload.cosmicUpdates?.length) receivedCosmic.push(...payload.cosmicUpdates);
+    }
+  });
+
+  // Trigger 1 at 3:00 -> captures tooltip and confirms MID cosmic=false
+  mgr.trigger("Tab+MouseLeft");
+  await new Promise(r => setTimeout(r, 60));
+  assert.equal(tooltipCaptures, 1);
+  assert.equal(receivedCosmic.length, 1);
+  assert.equal(receivedCosmic[0].hasCosmic, false);
+
+  // Trigger 2 at 4:00 -> MID already verified, no other Inspiration enemy -> 0 extra tooltip captures
+  gameTime = 240;
+  mgr.trigger("Tab+MouseLeft");
+  await new Promise(r => setTimeout(r, 60));
+  assert.equal(tooltipCaptures, 1);
+
+  // New game at 11:40 (> 10m) -> skips tooltip even though unverified
+  mgr.onNewGame();
+  gameTime = 700;
+  mgr.trigger("Tab+MouseLeft");
+  await new Promise(r => setTimeout(r, 60));
+  assert.equal(tooltipCaptures, 1);
   mgr.stopAll();
 });

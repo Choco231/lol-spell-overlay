@@ -13,6 +13,8 @@ const { analyzeChatScreenshot } = require("./lib/vision-analyzer");
 
 let mainWindow;
 let settingsWindow = null;
+let roiPickerWindow = null;
+let pendingRoiPickResolve = null;
 let dragOffset = null;
 let windowDragTimer = null;
 let fixedWindowSize = null;
@@ -375,6 +377,130 @@ function openSettingsWindow() {
   settingsWindow.loadFile("settings.html").catch(error => log(`settings load failed: ${error.stack}`));
 }
 
+async function finishRoiPick(result) {
+  hotkeyCaptureActive = false;
+  const resolve = pendingRoiPickResolve;
+  pendingRoiPickResolve = null;
+
+  if (roiPickerWindow && !roiPickerWindow.isDestroyed()) {
+    const win = roiPickerWindow;
+    roiPickerWindow = null;
+    try { win.close(); } catch {}
+  }
+
+  let finalResult = result || { ok: false, canceled: true };
+  if (finalResult.ok && finalResult.roi) {
+    // Wait briefly for the picker overlay to finish disappearing before snapping a clean preview
+    await new Promise(r => setTimeout(r, 80));
+    try {
+      const frame = await screenCaptureWorker.captureRoi(finalResult.roi, {
+        force: true,
+        diffThreshold: 0
+      });
+      if (frame?.jpegBase64) {
+        finalResult = {
+          ...finalResult,
+          preview: {
+            jpegBase64: frame.jpegBase64,
+            width: frame.width,
+            height: frame.height
+          }
+        };
+      }
+    } catch (error) {
+      log(`roi pick preview failed: ${error.message || error}`);
+    }
+  }
+
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.show();
+    settingsWindow.focus();
+  }
+
+  if (typeof resolve === "function") {
+    resolve(finalResult);
+  }
+}
+
+function openRoiPickerWindow(options = {}) {
+  if (roiPickerWindow && !roiPickerWindow.isDestroyed()) {
+    finishRoiPick({ ok: false, canceled: true });
+  }
+
+  return new Promise(resolve => {
+    pendingRoiPickResolve = resolve;
+    hotkeyCaptureActive = true;
+
+    const display = screen.getPrimaryDisplay();
+    const { x, y, width, height } = display.bounds;
+
+    if (settingsWindow && !settingsWindow.isDestroyed() && settingsWindow.isVisible()) {
+      settingsWindow.hide();
+    }
+
+    const win = new BrowserWindow({
+      x,
+      y,
+      width,
+      height,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      focusable: true,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      hasShadow: false,
+      backgroundColor: "#00000000",
+      webPreferences: {
+        preload: path.join(__dirname, "preload.js"),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false
+      }
+    });
+
+    roiPickerWindow = win;
+    win.setAlwaysOnTop(true, "screen-saver");
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+
+    const query = {
+      label: String(options?.label || "영역 선택")
+    };
+    const initRoi = options?.initialRoi;
+    if (initRoi && typeof initRoi === "object") {
+      query.xPct = String(initRoi.xPct ?? "");
+      query.yPct = String(initRoi.yPct ?? "");
+      query.wPct = String(initRoi.wPct ?? "");
+      query.hPct = String(initRoi.hPct ?? "");
+    }
+
+    win.on("closed", () => {
+      if (roiPickerWindow === win) {
+        roiPickerWindow = null;
+      }
+      if (pendingRoiPickResolve) {
+        finishRoiPick({ ok: false, canceled: true });
+      }
+    });
+
+    win.loadFile("roi-picker.html", { query })
+      .then(() => {
+        if (!win.isDestroyed()) {
+          win.show();
+          win.focus();
+        }
+      })
+      .catch(error => {
+        log(`roi picker load failed: ${error.stack || error}`);
+        finishRoiPick({ ok: false, error: String(error.message || error) });
+      });
+  });
+}
+
 function createWindow() {
   log("createWindow");
   const position = loadWindowPosition();
@@ -649,6 +775,14 @@ ipcMain.handle("overlay:test-voice-text", (_event, payload) => {
     });
   }
   return { ok: true, transcript, commands };
+});
+
+ipcMain.handle("overlay:pick-roi", (_event, options) => {
+  return openRoiPickerWindow(options);
+});
+
+ipcMain.on("overlay:roi-picker-result", (_event, result) => {
+  finishRoiPick(result);
 });
 
 ipcMain.on("overlay:set-hotkey-capture", (_event, active) => {

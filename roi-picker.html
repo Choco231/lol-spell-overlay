@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>캡처 영역 드래그 선택</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.30);
+      cursor: crosshair;
+      font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+    }
+
+    body.dragging {
+      background: transparent;
+    }
+
+    .guide-bar {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(8, 13, 24, 0.92);
+      border: 1px solid rgba(76, 201, 240, 0.65);
+      color: #eef5ff;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 30;
+    }
+
+    .guide-bar .accent {
+      color: #4cc9f0;
+      margin-right: 6px;
+    }
+
+    .guide-bar .sub {
+      color: #9bb1cc;
+      font-weight: 500;
+      margin-left: 8px;
+      font-size: 12px;
+    }
+
+    .prev-box {
+      position: fixed;
+      border: 1.5px dashed rgba(255, 209, 102, 0.72);
+      background: rgba(255, 209, 102, 0.06);
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+    }
+
+    .prev-box-tag {
+      position: absolute;
+      top: -22px;
+      left: 0;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(14, 20, 32, 0.88);
+      color: #ffd166;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .select-box {
+      position: fixed;
+      display: none;
+      border: 2px solid #4cc9f0;
+      background: rgba(76, 201, 240, 0.08);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42), 0 0 14px rgba(76, 201, 240, 0.45);
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .dims-badge {
+      position: fixed;
+      display: none;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: rgba(6, 12, 22, 0.94);
+      border: 1px solid rgba(76, 201, 240, 0.6);
+      color: #e6f6ff;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      z-index: 30;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="guide-bar">
+    <span class="accent" id="titleTag">[영역 선택]</span>
+    <span>원하는 영역을 마우스로 드래그하세요</span>
+    <span class="sub">Esc / 우클릭 취소</span>
+  </div>
+  <div class="prev-box" id="prevBox"><span class="prev-box-tag">기존 영역</span></div>
+  <div class="select-box" id="selectBox"></div>
+  <div class="dims-badge" id="dimsBadge"></div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const label = params.get("label") || "영역 선택";
+    const titleTag = document.getElementById("titleTag");
+    const prevBox = document.getElementById("prevBox");
+    const selectBox = document.getElementById("selectBox");
+    const dimsBadge = document.getElementById("dimsBadge");
+
+    titleTag.textContent = `[${label}]`;
+
+    const initX = Number(params.get("xPct"));
+    const initY = Number(params.get("yPct"));
+    const initW = Number(params.get("wPct"));
+    const initH = Number(params.get("hPct"));
+    if (Number.isFinite(initX) && Number.isFinite(initY) && Number.isFinite(initW) && Number.isFinite(initH) && initW > 0 && initH > 0) {
+      prevBox.style.left = `${initX}%`;
+      prevBox.style.top = `${initY}%`;
+      prevBox.style.width = `${initW}%`;
+      prevBox.style.height = `${initH}%`;
+      prevBox.style.display = "block";
+    }
+
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let curX = 0;
+    let curY = 0;
+
+    function round1(val) {
+      return Math.round(val * 10) / 10;
+    }
+
+    function computeRect() {
+      const left = Math.max(0, Math.min(startX, curX));
+      const top = Math.max(0, Math.min(startY, curY));
+      const right = Math.min(window.innerWidth, Math.max(startX, curX));
+      const bottom = Math.min(window.innerHeight, Math.max(startY, curY));
+      const width = Math.max(0, right - left);
+      const height = Math.max(0, bottom - top);
+      return { left, top, width, height };
+    }
+
+    function updateVisual() {
+      const { left, top, width, height } = computeRect();
+      selectBox.style.left = `${left}px`;
+      selectBox.style.top = `${top}px`;
+      selectBox.style.width = `${width}px`;
+      selectBox.style.height = `${height}px`;
+      selectBox.style.display = "block";
+
+      const xPct = round1((left / window.innerWidth) * 100);
+      const yPct = round1((top / window.innerHeight) * 100);
+      const wPct = round1((width / window.innerWidth) * 100);
+      const hPct = round1((height / window.innerHeight) * 100);
+
+      dimsBadge.textContent = `X ${xPct}% · Y ${yPct}% · 크기 ${wPct}% × ${hPct}%`;
+      dimsBadge.style.display = "block";
+      const badgeLeft = Math.min(window.innerWidth - 210, Math.max(8, left));
+      const badgeTop = top > 32 ? top - 28 : top + height + 8;
+      dimsBadge.style.left = `${badgeLeft}px`;
+      dimsBadge.style.top = `${Math.min(window.innerHeight - 28, badgeTop)}px`;
+    }
+
+    function finish(result) {
+      window.overlayAPI?.submitRoiPick(result);
+    }
+
+    window.addEventListener("mousedown", event => {
+      if (event.button === 2) {
+        event.preventDefault();
+        finish({ ok: false, canceled: true });
+        return;
+      }
+      if (event.button !== 0) return;
+      dragging = true;
+      document.body.classList.add("dragging");
+      prevBox.style.display = "none";
+      startX = event.clientX;
+      startY = event.clientY;
+      curX = event.clientX;
+      curY = event.clientY;
+      updateVisual();
+    });
+
+    window.addEventListener("mousemove", event => {
+      if (!dragging) return;
+      curX = event.clientX;
+      curY = event.clientY;
+      updateVisual();
+    });
+
+    window.addEventListener("mouseup", event => {
+      if (!dragging || event.button !== 0) return;
+      dragging = false;
+      curX = event.clientX;
+      curY = event.clientY;
+      const { left, top, width, height } = computeRect();
+      if (width < 16 || height < 16) {
+        document.body.classList.remove("dragging");
+        selectBox.style.display = "none";
+        dimsBadge.style.display = "none";
+        if (initW > 0 && initH > 0) prevBox.style.display = "block";
+        return;
+      }
+      const xPct = Math.max(0, Math.min(95, round1((left / window.innerWidth) * 100)));
+      const yPct = Math.max(0, Math.min(95, round1((top / window.innerHeight) * 100)));
+      const wPct = Math.max(4, Math.min(round1(100 - xPct), round1((width / window.innerWidth) * 100)));
+      const hPct = Math.max(4, Math.min(round1(100 - yPct), round1((height / window.innerHeight) * 100)));
+      finish({ ok: true, roi: { xPct, yPct, wPct, hPct } });
+    });
+
+    window.addEventListener("contextmenu", event => {
+      event.preventDefault();
+      finish({ ok: false, canceled: true });
+    });
+
+    window.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        finish({ ok: false, canceled: true });
+      }
+    });
+  </script>
+</body>
+</html>

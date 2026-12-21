@@ -989,9 +989,20 @@
         handleAutoCaptureStatus(status);
       });
       window.overlayAPI.onAutoCaptureCommands(payload => {
-        applyVoiceCommands(payload?.commands || [], payload?.transcript || "", {
-          source: payload?.source || "vision"
-        });
+        const cosmicLabels = applyCosmicUpdates(payload?.cosmicUpdates || []);
+        const commands = Array.isArray(payload?.commands) ? payload.commands : [];
+        if (commands.length > 0) {
+          applyVoiceCommands(commands, payload?.transcript || "", {
+            source: payload?.source || "vision",
+            extraLabels: cosmicLabels
+          });
+        } else if (cosmicLabels.length > 0) {
+          playVoiceTone(980, 75);
+          saveState();
+          renderBoard();
+          publishSharedState();
+          showToast(`🔎 ${cosmicLabels.join(", ")}`, false, 2600);
+        }
       });
     }
 
@@ -1411,6 +1422,21 @@
       return null;
     }
 
+    function applyCosmicUpdates(cosmicUpdates) {
+      if (!Array.isArray(cosmicUpdates) || cosmicUpdates.length === 0) return [];
+      const labels = [];
+      for (const item of cosmicUpdates) {
+        const idx = Number(item?.laneIndex);
+        if (!Number.isInteger(idx) || idx < 0 || idx > 4 || !state.mods[idx]) continue;
+        if (manualOverrides.mods.has(`${idx}:cosmic`)) continue;
+        const nextVal = Boolean(item.hasCosmic);
+        manualOverrides.cosmicAutoApplied.add(idx);
+        state.mods[idx].cosmic = nextVal;
+        labels.push(`${LANES[idx]} 우통${nextVal ? "O" : "X"}(${item.observedCooldownSec}s)`);
+      }
+      return labels;
+    }
+
     function applyVoiceCommands(commands, transcript = "", meta = {}) {
       if (!Array.isArray(commands) || commands.length === 0) return;
       const appliedLabels = [];
@@ -1460,9 +1486,11 @@
       saveState();
       renderBoard();
       publishSharedState();
+      const extraLabels = Array.isArray(meta?.extraLabels) ? meta.extraLabels : [];
+      const allLabels = [...appliedLabels, ...extraLabels];
       const prefix = meta?.source === "vision" ? "👁 " : meta?.source === "auto-voice" ? "🎙 " : "✓ ";
       const speedTag = Number.isFinite(meta?.latencyMs) ? ` (${(meta.latencyMs / 1000).toFixed(1)}s)` : "";
-      showToast(`${prefix}${appliedLabels.join(", ")}${speedTag}`, false, 2400);
+      showToast(`${prefix}${allLabels.join(" · ")}${speedTag}`, false, 2600);
     }
 
     async function initSync() {
