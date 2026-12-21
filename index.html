@@ -906,12 +906,13 @@
       liveClientEnabled: true,
       autoSpells: true,
       autoIonian: true,
-      autoCosmicFromInspiration: true,
+      autoCosmicFromInspiration: false,
       voiceEnabled: false,
       voiceMaxDurationMs: 3500,
       voiceSilenceMs: 450,
       voiceBeep: true,
-      autoCaptureEnabled: true
+      autoCaptureEnabled: true,
+      cosmicTooltipEnabled: true
     };
 
     const autoCaptureState = {
@@ -1154,7 +1155,10 @@
           }
         }
 
-        // 3) Auto Cosmic Insight (exact via Riot API, or Inspiration tree heuristic)
+        // 3) Auto Cosmic Insight:
+        //    - Exact Riot API value always applies when available.
+        //    - When 0-10m tooltip verification is enabled, do NOT pre-check Cosmic from Inspiration tree;
+        //      keep it unchecked by default and update only when confirmed via tooltip screenshot.
         if (!manualOverrides.mods.has(`${rowIndex}:cosmic`)) {
           if (typeof lane.exactCosmic === "boolean") {
             if (state.mods[rowIndex].cosmic !== lane.exactCosmic) {
@@ -1163,6 +1167,7 @@
             }
           } else if (
             appSettings.autoCosmicFromInspiration
+            && !appSettings.cosmicTooltipEnabled
             && !manualOverrides.cosmicAutoApplied.has(rowIndex)
           ) {
             manualOverrides.cosmicAutoApplied.add(rowIndex);

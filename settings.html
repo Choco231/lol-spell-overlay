@@ -541,14 +541,14 @@
       <label class="check"><input type="checkbox" id="liveClientEnabled"> Live Client API 연동 사용 (127.0.0.1:2999)</label>
       <label class="check"><input type="checkbox" id="autoSpells"> 상대 스펠 · 강화 텔 자동 반영</label>
       <label class="check"><input type="checkbox" id="autoIonian"> 아이오니아 장화(미드 퀘스트 '핏빛 명석함' +20 포함) 자동 반영</label>
-      <label class="check"><input type="checkbox" id="autoCosmicFromInspiration"> 영감(Inspiration) 룬 트리 감지 시 우주적 통찰력 자동 체크</label>
+      <label class="check"><input type="checkbox" id="autoCosmicFromInspiration"> 영감(Inspiration) 룬 트리만으로 우통 미리 체크 (비추천 · 0~10분 툴팁 판별 사용 시 자동 무시)</label>
       <label class="check"><input type="checkbox" id="closeOnAram"> 칼바람 나락(ARAM) 감지 시 오버레이 자동 종료</label>
     </div>
 
     <div class="field-riot">
       <div class="field">
         <label for="riotApiKey">Riot API 키 (선택 · 입력 시 우주적 통찰력 100% 정확 조회)</label>
-        <input type="password" id="riotApiKey" placeholder="RGAPI-... (비워두면 영감 트리 자동 체크 사용)">
+        <input type="password" id="riotApiKey" placeholder="RGAPI-... (비워두면 0~10분 툴팁 판별 사용)">
       </div>
       <div class="field">
         <label for="riotRegion">서버</label>
@@ -827,11 +827,11 @@
     const LANES = ["TOP", "JUG", "MID", "ADC", "SUP"];
     const COSMIC_STATUS_LABELS = {
       exact: "Riot API 정확 룬 조회 완료",
-      "no-key": "영감 트리 자동 추정 모드",
-      "invalid-key": "Riot API 키 만료/오류 (영감 추정으로 동작)",
-      "not-in-spectator": "관전 API 미지원 모드 (영감 추정으로 동작)",
+      "no-key": "영감 트리 감지 · 0~10분 툴팁 판별 대기",
+      "invalid-key": "Riot API 키 만료 (0~10분 툴팁 판별 사용)",
+      "not-in-spectator": "관전 API 미지원 모드 (0~10분 툴팁 판별 사용)",
       fetching: "Riot API 룬 조회 중...",
-      error: "Riot API 조회 실패 (영감 추정으로 동작)",
+      error: "Riot API 조회 실패 (0~10분 툴팁 판별 사용)",
       idle: "",
       disabled: "연동 꺼짐"
     };
@@ -1410,7 +1410,7 @@
       $("liveClientEnabled").checked = settings.liveClientEnabled !== false;
       $("autoSpells").checked = settings.autoSpells !== false;
       $("autoIonian").checked = settings.autoIonian !== false;
-      $("autoCosmicFromInspiration").checked = settings.autoCosmicFromInspiration !== false;
+      $("autoCosmicFromInspiration").checked = Boolean(settings.autoCosmicFromInspiration);
       $("closeOnAram").checked = settings.closeOnAram !== false;
       $("riotApiKey").value = settings.riotApiKey || "";
       $("riotRegion").value = settings.riotRegion || "kr";

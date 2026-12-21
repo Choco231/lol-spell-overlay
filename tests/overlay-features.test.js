@@ -536,6 +536,8 @@ test("tooltip cooldown parser and Cosmic Insight inference verify Inspiration la
   assert.equal(inferCosmicFromCooldown({ laneIndex: 4, spellId: "SummonerExhaust", observedCooldownSec: 203, lane: { present: true, hasInspiration: true } })?.hasCosmic, true);
   assert.equal(inferCosmicFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 112, lane: { present: true, hasInspiration: true } }), null); // remaining CD rejected
   assert.equal(inferCosmicFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 254, lane: { present: true, hasInspiration: false } }), null); // non-Inspiration guard
+  assert.equal(inferCosmicFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 300, lane: { present: true, hasInspiration: false } }), null); // ignore non-Inspiration entirely
+  assert.equal(sanitizeSettings({}).autoCosmicFromInspiration, false); // never pre-check Cosmic by default
 
   // Auto-capture manager: 0-10m captures tooltip once for unverified Inspiration lane, skips after verified or > 10m
   let gameTime = 180;
