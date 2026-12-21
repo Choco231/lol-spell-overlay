@@ -536,25 +536,46 @@
       </div>
     </div>
 
-    <div class="field-two-col">
+    <div class="field-riot" style="grid-template-columns: 1fr 140px; margin-top: 10px;">
       <div class="field">
         <label for="autoCaptureVisionModel">화면(채팅창) Vision AI 모델</label>
         <select id="autoCaptureVisionModel">
-          <option value="openai:gpt-6-luna">1. OpenAI · gpt-6-luna | 정확도 최상 · 빠름 · 초저가(유료)</option>
-          <option value="openai:gpt-6.2-sol">2. OpenAI · gpt-6.2-sol | 정확도 최상+ · 빠름(유료)</option>
+          <option value="openai:gpt-6.2-sol">1. OpenAI · gpt-6.2-sol | 정확도 100%(high) · 유료</option>
+          <option value="openai:gpt-6-luna">2. OpenAI · gpt-6-luna | 정확도 상 · 초저가(유료)</option>
           <option value="gemini:gemini-4-helium">3. Gemini · gemini-4-helium | 정확도 최상 · 무료(20회/일)</option>
-          <option value="openai:gpt-5.4-mini">4. OpenAI · gpt-5.4-mini | 정확도 상~최상(유료)</option>
+          <option value="openai:gpt-5.4-mini">4. OpenAI · gpt-5.4-mini | 정확도 중상(유료)</option>
           <option value="gemini:gemini-3.5-flash-lite">5. Gemini · gemini-3.5-flash-lite | 빠름 · 무료(500회/일)</option>
         </select>
       </div>
       <div class="field">
-        <label for="autoCaptureBackgroundPollSec">키 안 눌러도 채팅 변화 감시 (팀원 핑)</label>
-        <select id="autoCaptureBackgroundPollSec">
-          <option value="0">끄기 (트리거 키 누를 때만 21초 감시)</option>
-          <option value="6">켜기 · 6초마다 변화 감지 (변화 없으면 0원)</option>
-          <option value="10">켜기 · 10초마다 변화 감지 (변화 없으면 0원)</option>
+        <label for="autoCaptureReasoningEffort">추론 레벨 (OpenAI)</label>
+        <select id="autoCaptureReasoningEffort">
+          <option value="high">high (100% · ~2.7초)</option>
+          <option value="medium">medium (~1.6초)</option>
+          <option value="low">low (빠름 · ~1.7초)</option>
+          <option value="none">none (Sol은 low 적용)</option>
         </select>
       </div>
+    </div>
+
+    <div class="cost-preview" id="visionCostPreview">
+      <div class="cost-line">
+        <span>화면 Vision 1회 / 1판(변화 20회) 예상</span>
+        <strong id="visionUnitCostText">-</strong>
+      </div>
+      <div class="cost-total">
+        <span>화면 Vision 월 예상 비용 (하루 10판 · 월 300판 기준)</span>
+        <span id="visionMonthlyCostText">-</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="autoCaptureBackgroundPollSec">키 안 눌러도 채팅 변화 감시 (팀원 핑 자동 포착)</label>
+      <select id="autoCaptureBackgroundPollSec">
+        <option value="0">끄기 (트리거 키 누를 때만 21초 감시)</option>
+        <option value="6">켜기 · 6초마다 변화 감지 (변화 없으면 0원)</option>
+        <option value="10">켜기 · 10초마다 변화 감지 (변화 없으면 0원)</option>
+      </select>
     </div>
 
     <div class="field">
@@ -621,15 +642,26 @@
       </select>
     </div>
 
-    <div class="field">
-      <label for="voiceInterpretModel">2단계 · 해석 모델 (복잡 문장 보정 · 정확도 &gt; 속도 추천 순위)</label>
-      <select id="voiceInterpretModel">
-        <option value="openai:gpt-6.2-sol">1. OpenAI · gpt-6.2-sol | 정확도 최상+ · ~0.6초 · 유료</option>
-        <option value="openai:gpt-6-luna">2. OpenAI · gpt-6-luna | 정확도 최상 · ~0.3초 · 유료</option>
-        <option value="gemini:gemini-4-helium">3. Gemini · gemini-4-helium | 정확도 최상 · ~3.0초 · 무료(20회/일)</option>
-        <option value="openai:gpt-5.4-mini">4. OpenAI · gpt-5.4-mini | 정확도 상~최상 · ~0.5초 · 유료</option>
-        <option value="local">5. 사용 안 함 (로컬 파서만) | 정확도 중상 · 0초 · 완전 무료</option>
-      </select>
+    <div class="field-riot" style="grid-template-columns: 1fr 140px; margin-top: 10px;">
+      <div class="field">
+        <label for="voiceInterpretModel">2단계 · 해석 모델 (복잡 문장 보정 · 정확도 &gt; 속도 추천 순위)</label>
+        <select id="voiceInterpretModel">
+          <option value="openai:gpt-6.2-sol">1. OpenAI · gpt-6.2-sol | 정확도 100%(high) · 유료</option>
+          <option value="openai:gpt-6-luna">2. OpenAI · gpt-6-luna | 정확도 상 · 초저가(유료)</option>
+          <option value="gemini:gemini-4-helium">3. Gemini · gemini-4-helium | 정확도 최상 · 무료(20회/일)</option>
+          <option value="openai:gpt-5.4-mini">4. OpenAI · gpt-5.4-mini | 정확도 중상 · 유료</option>
+          <option value="local">5. 사용 안 함 (로컬 파서만) | 정확도 중상 · 0초 · 완전 무료</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="voiceInterpretReasoningEffort">추론 레벨 (OpenAI)</label>
+        <select id="voiceInterpretReasoningEffort">
+          <option value="high">high (100% · ~2.7초)</option>
+          <option value="medium">medium (~1.6초)</option>
+          <option value="low">low (빠름 · ~1.7초)</option>
+          <option value="none">none (Sol은 low 적용)</option>
+        </select>
+      </div>
     </div>
 
     <div class="cost-preview" id="costPreview">
@@ -697,21 +729,53 @@
       "openai:gpt-4o-mini-transcribe": { monthlyWon: 700, free: false, note: "월 약 700원 (유료)" },
       "gemini:gemini-3.5-transcribe": { monthlyWon: 0, paidWon: 2100, free: true, note: "0원 (무료 25회/일 · 유료 시 ~2,100원)" }
     };
-    const STAGE2_COST_INFO = {
-      "openai:gpt-6.2-sol": { monthlyWon: 450, free: false, note: "월 약 450원 (유료)" },
-      "openai:gpt-6-luna": { monthlyWon: 25, free: false, note: "월 약 25원 (유료)" },
-      "gemini:gemini-4-helium": { monthlyWon: 0, paidWon: 360, free: true, note: "0원 (무료 20회/일 · 유료 시 ~360원)" },
-      "openai:gpt-5.4-mini": { monthlyWon: 100, free: false, note: "월 약 100원 (유료)" },
-      "local": { monthlyWon: 0, free: true, note: "0원 (완전 무료)" }
+    // Per-call KRW estimates measured empirically (input ~250 tok + effort-based reasoning/output tok)
+    const LLM_CALL_WON = {
+      "openai:gpt-6.2-sol": { none: 0.85, low: 0.85, medium: 0.95, high: 1.60 },
+      "openai:gpt-6-luna": { none: 0.04, low: 0.15, medium: 0.25, high: 0.45 },
+      "openai:gpt-5.4-mini": { none: 0.16, low: 0.62, medium: 1.10, high: 2.00 },
+      "gemini:gemini-4-helium": { free: true, freeNote: "무료 20회/일", paidCallWon: 0.55 },
+      "gemini:gemini-3.5-flash-lite": { free: true, freeNote: "무료 500회/일", paidCallWon: 0.12 },
+      "local": { free: true, freeNote: "완전 무료", paidCallWon: 0 }
     };
+
+    function estimateLlmCost(model, effort, callsPerMonth) {
+      const info = LLM_CALL_WON[model];
+      if (!info) return { monthlyWon: 0, callWon: 0, note: "-" };
+      if (info.free) {
+        const paidMonth = Math.round(info.paidCallWon * callsPerMonth);
+        return {
+          monthlyWon: 0,
+          paidWon: paidMonth,
+          callWon: 0,
+          note: paidMonth > 0
+            ? `0원 (${info.freeNote} · 유료 시 월 ~${paidMonth.toLocaleString()}원)`
+            : "0원 (완전 무료)"
+        };
+      }
+      const eff = info[effort] !== undefined ? effort : "high";
+      const callWon = info[eff];
+      const monthlyWon = Math.round(callWon * callsPerMonth);
+      return {
+        monthlyWon,
+        paidWon: monthlyWon,
+        callWon,
+        note: `월 약 ${monthlyWon.toLocaleString()}원 (${eff} · 1회 ~${callWon.toFixed(2)}원)`
+      };
+    }
+
     let currentVoiceHotkey = "F8";
     let capturingVoiceHotkey = false;
 
     function updateCostPreview() {
       const s1 = STAGE1_COST_INFO[$("voiceTranscribeModel").value] || { monthlyWon: 0, free: true, note: "-" };
-      const s2 = STAGE2_COST_INFO[$("voiceInterpretModel").value] || { monthlyWon: 0, free: true, note: "-" };
+      const s2Model = $("voiceInterpretModel").value;
+      const s2Effort = $("voiceInterpretReasoningEffort").value;
+      const s2 = estimateLlmCost(s2Model, s2Effort, 900); // 15% of 6,000 voice calls/mo
+
       $("stage1CostText").textContent = s1.note;
       $("stage2CostText").textContent = s2.note;
+      $("voiceInterpretReasoningEffort").disabled = !s2Model.startsWith("openai:");
 
       const total = s1.monthlyWon + s2.monthlyWon;
       if (total === 0) {
@@ -721,6 +785,22 @@
           : "월 0원 (완전 무료)";
       } else {
         $("totalCostText").textContent = `월 약 ${total.toLocaleString()}원`;
+      }
+
+      // Section 2 Vision cost preview (20 changed chat frames/game * 300 games = 6,000 frames/mo)
+      const vModel = $("autoCaptureVisionModel").value;
+      const vEffort = $("autoCaptureReasoningEffort").value;
+      $("autoCaptureReasoningEffort").disabled = !vModel.startsWith("openai:");
+      const vEst = estimateLlmCost(vModel, vEffort, 6000);
+      if (vEst.callWon === 0) {
+        $("visionUnitCostText").textContent = vEst.note;
+        $("visionMonthlyCostText").textContent = vEst.paidWon > 0
+          ? `월 0원 (무료 한도 내 · 유료 시 약 ${vEst.paidWon.toLocaleString()}원)`
+          : "월 0원";
+      } else {
+        const perGame = Math.round(vEst.callWon * 20);
+        $("visionUnitCostText").textContent = `1회 약 ${vEst.callWon.toFixed(2)}원 · 1판 약 ${perGame}원`;
+        $("visionMonthlyCostText").textContent = `월 약 ${vEst.monthlyWon.toLocaleString()}원 (${vEffort})`;
       }
     }
 
@@ -854,6 +934,9 @@
       $("voiceHotkeyBtn").addEventListener("click", () => startHotkeyCapture());
       $("voiceTranscribeModel").addEventListener("change", updateCostPreview);
       $("voiceInterpretModel").addEventListener("change", updateCostPreview);
+      $("voiceInterpretReasoningEffort").addEventListener("change", updateCostPreview);
+      $("autoCaptureVisionModel").addEventListener("change", updateCostPreview);
+      $("autoCaptureReasoningEffort").addEventListener("change", updateCostPreview);
       $("previewRoiBtn").addEventListener("click", runRoiPreview);
       $("testVisionBtn").addEventListener("click", runVisionTest);
 
@@ -939,9 +1022,10 @@
       const tSelect = $("voiceTranscribeModel");
       const iSelect = $("voiceInterpretModel");
       const tVal = settings.voiceTranscribeModel || "gemini:gemini-transcribe-1";
-      const iVal = settings.voiceInterpretModel || "gemini:gemini-4-helium";
+      const iVal = settings.voiceInterpretModel || "openai:gpt-6.2-sol";
       tSelect.value = [...tSelect.options].some(o => o.value === tVal) ? tVal : "gemini:gemini-transcribe-1";
-      iSelect.value = [...iSelect.options].some(o => o.value === iVal) ? iVal : "gemini:gemini-4-helium";
+      iSelect.value = [...iSelect.options].some(o => o.value === iVal) ? iVal : "openai:gpt-6.2-sol";
+      $("voiceInterpretReasoningEffort").value = settings.voiceInterpretReasoningEffort || "high";
       currentVoiceHotkey = settings.voiceHotkey || "F8";
       $("geminiApiKey").value = settings.geminiApiKey || "";
       $("openaiApiKey").value = settings.openaiApiKey || "";
@@ -954,8 +1038,9 @@
         cb.checked = triggerSet.has(cb.value);
       });
       const vSelect = $("autoCaptureVisionModel");
-      const vVal = settings.autoCaptureVisionModel || "gemini:gemini-4-helium";
-      vSelect.value = [...vSelect.options].some(o => o.value === vVal) ? vVal : "gemini:gemini-4-helium";
+      const vVal = settings.autoCaptureVisionModel || "openai:gpt-6.2-sol";
+      vSelect.value = [...vSelect.options].some(o => o.value === vVal) ? vVal : "openai:gpt-6.2-sol";
+      $("autoCaptureReasoningEffort").value = settings.autoCaptureReasoningEffort || "high";
       $("autoCaptureBackgroundPollSec").value = String(settings.autoCaptureBackgroundPollSec || 0);
       const roi = settings.autoCaptureRoi || { xPct: 0, yPct: 54, wPct: 36, hPct: 36 };
       $("roiX").value = roi.xPct;
@@ -1029,6 +1114,7 @@
         voiceEnabled: $("voiceEnabled").checked,
         voiceTranscribeModel,
         voiceInterpretModel,
+        voiceInterpretReasoningEffort: $("voiceInterpretReasoningEffort").value,
         voiceHotkey: currentVoiceHotkey || "F8",
         geminiApiKey,
         openaiApiKey,
@@ -1037,6 +1123,7 @@
         autoCaptureVoiceEnabled: $("autoCaptureVoiceEnabled").checked,
         autoCaptureTriggerKeys,
         autoCaptureVisionModel: $("autoCaptureVisionModel").value,
+        autoCaptureReasoningEffort: $("autoCaptureReasoningEffort").value,
         autoCaptureBackgroundPollSec: Number($("autoCaptureBackgroundPollSec").value || 0),
         autoCaptureRoi: readRoiFromForm()
       };
