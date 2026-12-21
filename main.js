@@ -296,10 +296,10 @@ function openSettingsWindow() {
   }
 
   settingsWindow = new BrowserWindow({
-    width: 440,
-    height: 670,
-    minWidth: 380,
-    minHeight: 520,
+    width: 580,
+    height: 680,
+    minWidth: 500,
+    minHeight: 540,
     title: "롤 스펠 오버레이 설정",
     backgroundColor: "#0c111b",
     autoHideMenuBar: true,
