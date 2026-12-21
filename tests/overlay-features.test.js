@@ -399,13 +399,15 @@ test("autoCaptureDeduplicator prevents duplicate re-triggers, ignores stale line
   assert.equal(batch3.length, 0);
 });
 
-test("win-key-watcher resolves 1-to-3 key keyboard/mouse combos and blocks solo MouseLeft/Right", () => {
+test("win-key-watcher resolves 1-to-3 key keyboard/mouse combos, raw VK codes, and blocks solo MouseLeft/Right", () => {
   const entries = resolveTriggerEntries([
     "Tab+MouseLeft",
     "MouseLeft+Tab", // duplicate order -> deduped!
     "Tab+Alt+MouseLeft",
     "Enter",
     "G+MouseLeft",
+    "VolumeUp",
+    "Control+VK_AF",
     "MouseLeft", // solo MouseLeft -> blocked!
     "MouseRight", // solo MouseRight -> blocked!
     "Tab+Alt+Control+MouseLeft", // 4 keys -> rejected (max 3)
@@ -413,7 +415,9 @@ test("win-key-watcher resolves 1-to-3 key keyboard/mouse combos and blocks solo 
   ]);
   assert.deepEqual(
     entries.map(e => e.name),
-    ["Tab+MouseLeft", "Tab+Alt+MouseLeft", "Enter", "G+MouseLeft"]
+    ["Tab+MouseLeft", "Tab+Alt+MouseLeft", "Enter", "G+MouseLeft", "VolumeUp", "Control+VK_AF"]
   );
   assert.deepEqual(entries[1].vks, [0x09, 0x12, 0x01]);
+  assert.deepEqual(entries[4].vks, [0xaf]);
+  assert.deepEqual(entries[5].vks, [0x11, 0xaf]);
 });
