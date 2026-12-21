@@ -406,33 +406,50 @@ test("parseVisionSpellOutput extracts lane, spell, and optional @MM:SS chat time
   assert.equal(q2[0].slotIndex, 1);
 });
 
-test("autoCaptureDeduplicator prevents duplicate re-triggers, ignores stale lines, and backdates timestamps", () => {
+test("autoCaptureDeduplicator keeps earlier active chat spells, ignores expired ones, and deduplicates across triggers", () => {
   const dedup = createAutoCaptureDeduplicator({ rollingWindowMs: 45000 });
   const now = 2_000_000;
 
-  // Game time 11:40 (700s); chat says 11:30 (690s) -> 10s elapsed
+  // Game time 11:40 (700s):
+  // - MID Flash at 09:40 (580s, 120s old < 300s) -> ACCEPTED and backdated -120s!
+  // - SUP Exhaust at 11:30 (690s, 10s old < 240s) -> ACCEPTED and backdated -10s!
+  // - TOP Flash at 06:00 (360s, 340s old >= 300s) -> EXPIRED, ignored!
+  // - ADC Ignite at 08:20 (500s, 200s old >= 180s) -> EXPIRED, ignored!
   const batch1 = dedup.filterNewEvents(
     [
-      { laneIndex: 2, spellId: "SummonerFlash", action: "start", chatTimestampSec: 690 },
-      { laneIndex: 0, spellId: "SummonerFlash", action: "start", chatTimestampSec: 500 } // 200s old -> stale!
+      { laneIndex: 4, spellId: "SummonerExhaust", action: "start", chatTimestampSec: 690 },
+      { laneIndex: 2, spellId: "SummonerFlash", action: "start", chatTimestampSec: 580 },
+      { laneIndex: 2, spellId: "SummonerFlash", action: "start", chatTimestampSec: 582 }, // double-ping -> deduped!
+      { laneIndex: 0, spellId: "SummonerFlash", action: "start", chatTimestampSec: 360 }, // expired (>300s)
+      { laneIndex: 3, spellId: "SummonerDot", action: "start", chatTimestampSec: 500 }    // expired (>180s)
     ],
     { nowMs: now, currentGameTimeSec: 700 }
   );
-  assert.equal(batch1.length, 1);
+  assert.equal(batch1.length, 2);
   assert.equal(batch1[0].laneIndex, 2);
-  assert.equal(batch1[0].startedAtMs, now - 10_000);
+  assert.equal(batch1[0].startedAtMs, now - 120_000);
+  assert.equal(batch1[1].laneIndex, 4);
+  assert.equal(batch1[1].startedAtMs, now - 10_000);
 
-  // Same chat line seen again 3s later -> ignored
+  // Same earlier chat lines STILL visible 2 minutes later (13:40 = 820s) + new ADC Flash at 13:40 ->
+  // ONLY ADC Flash is accepted; 09:40/09:42 MID Flash and 11:30 SUP Exhaust are NOT re-triggered!
   const batch2 = dedup.filterNewEvents(
-    [{ laneIndex: 2, spellId: "SummonerFlash", action: "start", chatTimestampSec: 690 }],
-    { nowMs: now + 3000, currentGameTimeSec: 703 }
+    [
+      { laneIndex: 2, spellId: "SummonerFlash", action: "start", chatTimestampSec: 580 },
+      { laneIndex: 2, spellId: "SummonerFlash", action: "start", chatTimestampSec: 582 },
+      { laneIndex: 4, spellId: "SummonerExhaust", action: "start", chatTimestampSec: 690 },
+      { laneIndex: 3, spellId: "SummonerFlash", action: "start", chatTimestampSec: 820 }
+    ],
+    { nowMs: now + 120_000, currentGameTimeSec: 820 }
   );
-  assert.equal(batch2.length, 0);
+  assert.equal(batch2.length, 1);
+  assert.equal(batch2[0].laneIndex, 3);
+  assert.equal(batch2[0].startedAtMs, now + 120_000);
 
-  // Voice says MID Flash 5s later without timestamp -> deduplicated by rolling window
+  // Voice says ADC Flash 5s later without timestamp -> deduplicated by rolling window
   const batch3 = dedup.filterNewEvents(
-    [{ laneIndex: 2, spellId: "SummonerFlash", action: "start", chatTimestampSec: null }],
-    { nowMs: now + 5000, currentGameTimeSec: 705 }
+    [{ laneIndex: 3, spellId: "SummonerFlash", action: "start", chatTimestampSec: null }],
+    { nowMs: now + 125_000, currentGameTimeSec: 825 }
   );
   assert.equal(batch3.length, 0);
 });

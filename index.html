@@ -1523,8 +1523,15 @@
           slot.duration = 0;
           appliedLabels.push(`${displayLabel} 취소`);
         } else {
-          slot.duration = adjustedCooldown(spell, rowIndex);
-          slot.startedAt = computeBackdatedStart(cmd.startedAtMs ?? meta?.startedAtMs);
+          const nextDuration = adjustedCooldown(spell, rowIndex);
+          const nextStartedAt = computeBackdatedStart(cmd.startedAtMs ?? meta?.startedAtMs);
+          const nextRemaining = Math.ceil(nextDuration - (now - nextStartedAt) / 1000);
+          // Skip already-expired earlier chat lines (e.g., Cosmic-reduced CD already finished)
+          if (nextRemaining <= 0) continue;
+          // Do not overwrite an already-running timer with an earlier/duplicate Vision line
+          if (meta?.source === "vision" && getRemaining(slot) > 0) continue;
+          slot.duration = nextDuration;
+          slot.startedAt = nextStartedAt;
           appliedLabels.push(displayLabel);
         }
         changed = true;
