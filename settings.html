@@ -163,6 +163,42 @@
       margin: 12px 0;
     }
 
+    .cost-preview {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: rgba(76, 201, 240, 0.06);
+      border: 1px solid rgba(76, 201, 240, 0.22);
+      display: grid;
+      gap: 4px;
+      font-size: 11.5px;
+    }
+
+    .cost-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+    }
+
+    .cost-line strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .cost-total {
+      margin-top: 3px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: #8be0ff;
+    }
+
     input[type="text"],
     input[type="password"],
     select {
@@ -422,27 +458,40 @@
     <div class="divider"></div>
 
     <div class="field" style="margin-top: 0;">
-      <label for="voiceTranscribeModel">1단계 · 전사 모델 (음성 → 텍스트)</label>
+      <label for="voiceTranscribeModel">1단계 · 전사 모델 (정확도 &gt; 속도 추천 순위)</label>
       <select id="voiceTranscribeModel">
-        <option value="gemini:gemini-transcribe-1">Gemini · gemini-transcribe-1 (추천 · 무료 300회/일 · ~0.5초)</option>
-        <option value="gemini:gemini-3.5-transcribe">Gemini · gemini-3.5-transcribe (무료 25회/일 · ~0.6초)</option>
-        <option value="openai:gpt-transcribe">OpenAI · gpt-transcribe (최신 전사 · ~0.6초)</option>
-        <option value="openai:gpt-4o-mini-transcribe">OpenAI · gpt-4o-mini-transcribe (초저가 · ~0.5초)</option>
-        <option value="openai:gpt-4o-transcribe">OpenAI · gpt-4o-transcribe (고품질 · ~0.8초)</option>
+        <option value="openai:gpt-transcribe">1. OpenAI · gpt-transcribe | 정확도 최상 · ~0.6초 · 유료</option>
+        <option value="openai:gpt-4o-transcribe">2. OpenAI · gpt-4o-transcribe | 정확도 최상 · ~0.8초 · 유료</option>
+        <option value="gemini:gemini-transcribe-1">3. Gemini · gemini-transcribe-1 | 정확도 상 · ~0.5초 · 무료(300회/일)</option>
+        <option value="openai:gpt-4o-mini-transcribe">4. OpenAI · gpt-4o-mini-transcribe | 정확도 상 · ~0.5초 · 유료</option>
+        <option value="gemini:gemini-3.5-transcribe">5. Gemini · gemini-3.5-transcribe | 정확도 상 · ~0.6초 · 무료(25회/일)</option>
       </select>
     </div>
 
     <div class="field">
-      <label for="voiceInterpretModel">2단계 · 해석 모델 (복잡 문장 · 오타 보정 · 교차 조합 가능)</label>
+      <label for="voiceInterpretModel">2단계 · 해석 모델 (복잡 문장 보정 · 정확도 &gt; 속도 추천 순위)</label>
       <select id="voiceInterpretModel">
-        <option value="openai:gpt-6-luna">OpenAI · gpt-6-luna (최신 추천 · 초고속 · 월 ~25원)</option>
-        <option value="openai:gpt-6.2-sol">OpenAI · gpt-6.2-sol (최상 문맥 정확도 · 월 ~450원)</option>
-        <option value="openai:gpt-5.4-nano">OpenAI · gpt-5.4-nano (초고속 · 초저가)</option>
-        <option value="openai:gpt-5.4-mini">OpenAI · gpt-5.4-mini (고정확도)</option>
-        <option value="gemini:gemini-4-helium">Gemini · gemini-4-helium (무료 20회/일 · 문맥 최상)</option>
-        <option value="gemini:gemini-3.5-flash-lite">Gemini · gemini-3.5-flash-lite (무료 500회/일 · 빠름)</option>
-        <option value="local">사용 안 함 (로컬 파서만 · 최속 · 추가 비용 0)</option>
+        <option value="openai:gpt-6.2-sol">1. OpenAI · gpt-6.2-sol | 정확도 최상+ · ~0.6초 · 유료</option>
+        <option value="openai:gpt-6-luna">2. OpenAI · gpt-6-luna | 정확도 최상 · ~0.3초 · 유료</option>
+        <option value="gemini:gemini-4-helium">3. Gemini · gemini-4-helium | 정확도 최상 · ~3.0초 · 무료(20회/일)</option>
+        <option value="openai:gpt-5.4-mini">4. OpenAI · gpt-5.4-mini | 정확도 상~최상 · ~0.5초 · 유료</option>
+        <option value="local">5. 사용 안 함 (로컬 파서만) | 정확도 중상 · 0초 · 완전 무료</option>
       </select>
+    </div>
+
+    <div class="cost-preview" id="costPreview">
+      <div class="cost-line">
+        <span>1단계 전사 예상 (월 300판 · 6,000회)</span>
+        <strong id="stage1CostText">-</strong>
+      </div>
+      <div class="cost-line">
+        <span>2단계 해석 예상 (복잡 문장 ~15% · 900회)</span>
+        <strong id="stage2CostText">-</strong>
+      </div>
+      <div class="cost-total">
+        <span>선택 조합 월 예상 비용 (하루 10판 기준)</span>
+        <span id="totalCostText">-</span>
+      </div>
     </div>
 
     <div class="field-two-col">
@@ -455,7 +504,7 @@
         <input type="password" id="openaiApiKey" placeholder="sk-...">
       </div>
     </div>
-    <div class="hint">예: <b>1단계 Gemini Transcribe 1(무료) + 2단계 OpenAI gpt-6-luna</b>처럼 회사를 자유롭게 조합할 수 있습니다.</div>
+    <div class="hint">1단계와 2단계는 서로 다른 회사 모델로 자유롭게 교차 조합할 수 있습니다.</div>
 
     <div class="divider"></div>
 
@@ -488,8 +537,39 @@
     };
 
     const $ = id => document.getElementById(id);
+    const STAGE1_COST_INFO = {
+      "openai:gpt-transcribe": { monthlyWon: 1000, free: false, note: "월 약 1,000원 (유료)" },
+      "openai:gpt-4o-transcribe": { monthlyWon: 1300, free: false, note: "월 약 1,300원 (유료)" },
+      "gemini:gemini-transcribe-1": { monthlyWon: 0, paidWon: 2100, free: true, note: "0원 (무료 300회/일 · 유료 시 ~2,100원)" },
+      "openai:gpt-4o-mini-transcribe": { monthlyWon: 700, free: false, note: "월 약 700원 (유료)" },
+      "gemini:gemini-3.5-transcribe": { monthlyWon: 0, paidWon: 2100, free: true, note: "0원 (무료 25회/일 · 유료 시 ~2,100원)" }
+    };
+    const STAGE2_COST_INFO = {
+      "openai:gpt-6.2-sol": { monthlyWon: 450, free: false, note: "월 약 450원 (유료)" },
+      "openai:gpt-6-luna": { monthlyWon: 25, free: false, note: "월 약 25원 (유료)" },
+      "gemini:gemini-4-helium": { monthlyWon: 0, paidWon: 360, free: true, note: "0원 (무료 20회/일 · 유료 시 ~360원)" },
+      "openai:gpt-5.4-mini": { monthlyWon: 100, free: false, note: "월 약 100원 (유료)" },
+      "local": { monthlyWon: 0, free: true, note: "0원 (완전 무료)" }
+    };
     let currentVoiceHotkey = "F8";
     let capturingVoiceHotkey = false;
+
+    function updateCostPreview() {
+      const s1 = STAGE1_COST_INFO[$("voiceTranscribeModel").value] || { monthlyWon: 0, free: true, note: "-" };
+      const s2 = STAGE2_COST_INFO[$("voiceInterpretModel").value] || { monthlyWon: 0, free: true, note: "-" };
+      $("stage1CostText").textContent = s1.note;
+      $("stage2CostText").textContent = s2.note;
+
+      const total = s1.monthlyWon + s2.monthlyWon;
+      if (total === 0) {
+        const paidSum = (s1.paidWon || 0) + (s2.paidWon || 0);
+        $("totalCostText").textContent = paidSum > 0
+          ? `월 0원 (무료 한도 내 · 유료 전환 시 약 ${paidSum.toLocaleString()}원)`
+          : "월 0원 (완전 무료)";
+      } else {
+        $("totalCostText").textContent = `월 약 ${total.toLocaleString()}원`;
+      }
+    }
 
     function formatHotkeyLabel(value) {
       const raw = String(value || "").trim();
@@ -612,6 +692,8 @@
       window.overlayAPI.onSettingsUpdated(applySettingsToForm);
 
       $("voiceHotkeyBtn").addEventListener("click", () => startHotkeyCapture());
+      $("voiceTranscribeModel").addEventListener("change", updateCostPreview);
+      $("voiceInterpretModel").addEventListener("change", updateCostPreview);
 
       window.addEventListener("keydown", event => {
         if (!capturingVoiceHotkey) return;
@@ -692,13 +774,18 @@
       $("riotRegion").value = settings.riotRegion || "kr";
 
       $("voiceEnabled").checked = Boolean(settings.voiceEnabled);
-      $("voiceTranscribeModel").value = settings.voiceTranscribeModel || "gemini:gemini-transcribe-1";
-      $("voiceInterpretModel").value = settings.voiceInterpretModel || "gemini:gemini-4-helium";
+      const tSelect = $("voiceTranscribeModel");
+      const iSelect = $("voiceInterpretModel");
+      const tVal = settings.voiceTranscribeModel || "gemini:gemini-transcribe-1";
+      const iVal = settings.voiceInterpretModel || "gemini:gemini-4-helium";
+      tSelect.value = [...tSelect.options].some(o => o.value === tVal) ? tVal : "gemini:gemini-transcribe-1";
+      iSelect.value = [...iSelect.options].some(o => o.value === iVal) ? iVal : "gemini:gemini-4-helium";
       currentVoiceHotkey = settings.voiceHotkey || "F8";
       $("geminiApiKey").value = settings.geminiApiKey || "";
       $("openaiApiKey").value = settings.openaiApiKey || "";
       $("voiceBeep").checked = settings.voiceBeep !== false;
       updateHotkeyButtons();
+      updateCostPreview();
     }
 
     async function saveForm() {
