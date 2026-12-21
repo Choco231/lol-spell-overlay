@@ -477,6 +477,40 @@
       color: #ffd8dd;
     }
 
+    .auto-cap-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      margin-top: 3px;
+      padding: 2px 5px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 93, 115, .65);
+      background: rgba(255, 93, 115, .18);
+      color: #ffd8dd;
+      font-size: 10px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    .auto-cap-banner.active {
+      display: flex;
+    }
+
+    .auto-cap-dot {
+      width: 6px;
+      height: 6px;
+      flex: 0 0 6px;
+      border-radius: 50%;
+      background: #ff5d73;
+      box-shadow: 0 0 6px rgba(255, 93, 115, .95);
+      animation: micPulse 0.9s infinite ease-in-out;
+    }
+
     .right-click-lock.locked {
       border-color: rgba(255, 209, 102, .72);
       background: rgba(255, 209, 102, .14);
@@ -809,6 +843,10 @@
         <button id="seedBtn" class="ghost">자주 쓰는 조합</button>
       </div>
       <div class="board" id="board"></div>
+      <div class="auto-cap-banner" id="autoCapBanner" aria-live="polite">
+        <span class="auto-cap-dot"></span>
+        <span id="autoCapBannerText">녹화 중</span>
+      </div>
     </section>
   </main>
 
@@ -895,6 +933,8 @@
     const micBtn = document.querySelector("#micBtn");
     const settingsBtn = document.querySelector("#settingsBtn");
     const overlayToast = document.querySelector("#overlayToast");
+    const autoCapBanner = document.querySelector("#autoCapBanner");
+    const autoCapBannerText = document.querySelector("#autoCapBannerText");
     const isElectron = Boolean(window.overlayAPI);
     let closeMenuTimer = null;
     let pickerTimer = null;
@@ -1057,12 +1097,33 @@
       }
     }
 
+    function updateAutoCapBanner() {
+      if (!autoCapBanner || !autoCapBannerText) return;
+      if (!autoCaptureState.active) {
+        autoCapBanner.classList.remove("active");
+        return;
+      }
+      const remSec = Math.max(1, Math.ceil((autoCaptureState.endsAt - Date.now()) / 1000));
+      const modeLabel = autoCaptureState.voiceEnabled ? "녹화·음성" : "화면 녹화";
+      autoCapBannerText.textContent = `${modeLabel} 중 ${remSec}s`;
+      autoCapBanner.classList.add("active");
+    }
+
     function handleAutoCaptureStatus(status) {
-      autoCaptureState.active = Boolean(status?.active);
+      const wasActive = autoCaptureState.active;
+      const nextActive = Boolean(status?.active);
+      autoCaptureState.active = nextActive;
       autoCaptureState.endsAt = Number(status?.endsAt || 0);
       autoCaptureState.triggerKey = String(status?.triggerKey || "");
       autoCaptureState.voiceEnabled = Boolean(status?.voiceEnabled);
       updateLiveIndicator();
+      updateAutoCapBanner();
+
+      if (!wasActive && nextActive) {
+        playVoiceTone(740, 60);
+      } else if (wasActive && !nextActive) {
+        playVoiceTone(520, 60);
+      }
 
       if (autoCaptureState.active && autoCaptureState.voiceEnabled && !voiceRecorder.listening && !voiceRecorder.starting) {
         startAutoVoiceWindow();
@@ -1587,9 +1648,7 @@
         return;
       }
 
-      if (meta?.source !== "vision") {
-        playVoiceTone(1175, 95);
-      }
+      playVoiceTone(1175, 95);
       saveState();
       renderBoard();
       publishSharedState();
@@ -2040,6 +2099,7 @@
         saveState();
       }
       updateLiveIndicator();
+      updateAutoCapBanner();
       renderBoard();
     }
 
