@@ -523,303 +523,435 @@
     .save-msg.error {
       color: var(--danger);
     }
+
+    .view-hidden {
+      display: none !important;
+    }
+
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .adv-btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      flex-shrink: 0;
+    }
+
+    .adv-btn:hover {
+      border-color: rgba(76, 201, 240, 0.5);
+      color: var(--text);
+      background: rgba(76, 201, 240, 0.1);
+    }
+
+    .adv-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      border-radius: 10px;
+      background: rgba(76, 201, 240, 0.08);
+      border: 1px solid rgba(76, 201, 240, 0.28);
+      font-size: 12px;
+      color: #cbeeff;
+    }
+
+    .roi-action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .roi-action-row + .roi-action-row {
+      margin-top: 8px;
+    }
+
+    .roi-action-meta {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .roi-action-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .roi-action-coords {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .basic-options-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+    }
   </style>
 </head>
 <body>
   <h1>
-    <span>오버레이 설정</span>
+    <span id="pageTitle">오버레이 설정</span>
     <span class="status-pill" id="liveBadge"><span class="dot"></span><span id="liveBadgeText">게임 대기 중</span></span>
   </h1>
 
-  <section class="section">
-    <div class="section-title">
-      <span>1. 롤 실시간 API 자동 인식</span>
-      <span class="hint" id="cosmicStatusHint"></span>
-    </div>
-
-    <div class="check-list">
-      <label class="check"><input type="checkbox" id="liveClientEnabled"> Live Client API 연동 사용 (127.0.0.1:2999)</label>
-      <label class="check"><input type="checkbox" id="autoSpells"> 상대 스펠 · 강화 텔 자동 반영</label>
-      <label class="check"><input type="checkbox" id="autoIonian"> 아이오니아 장화(미드 퀘스트 '핏빛 명석함' +20 포함) 자동 반영</label>
-      <label class="check"><input type="checkbox" id="autoCosmicFromInspiration"> 영감(Inspiration) 룬 트리만으로 우통 미리 체크 (비추천 · 0~10분 툴팁 판별 사용 시 자동 무시)</label>
-      <label class="check"><input type="checkbox" id="closeOnAram"> 칼바람 나락(ARAM) 감지 시 오버레이 자동 종료</label>
-    </div>
-
-    <div class="field-riot">
-      <div class="field">
-        <label for="riotApiKey">Riot API 키 (선택 · 입력 시 우주적 통찰력 100% 정확 조회)</label>
-        <input type="password" id="riotApiKey" placeholder="RGAPI-... (비워두면 0~10분 툴팁 판별 사용)">
+  <!-- ==================== BASIC SETTINGS (일반 사용자용 최소 필수 설정) ==================== -->
+  <div id="basicView">
+    <section class="section">
+      <div class="section-title">
+        <span>1. AI 자동 스펠 판독</span>
+        <span class="hint" id="autoCapBadge">대기 중</span>
       </div>
-      <div class="field">
-        <label for="riotRegion">서버</label>
-        <select id="riotRegion">
-          <option value="kr">KR</option>
-          <option value="jp1">JP</option>
-          <option value="na1">NA</option>
-          <option value="euw1">EUW</option>
-          <option value="eun1">EUNE</option>
-          <option value="oc1">OCE</option>
-          <option value="tw2">TW</option>
-          <option value="vn2">VN</option>
-          <option value="sg2">SG</option>
-        </select>
+
+      <div class="check-list">
+        <label class="check"><input type="checkbox" id="autoCaptureEnabled"> 스펠 핑(Tab+좌클릭) 시 채팅창 스샷으로 적 스펠 자동 기록</label>
+        <label class="check"><input type="checkbox" id="cosmicTooltipEnabled"> 게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (영감 트리만)</label>
       </div>
-    </div>
-    <div class="hint">API 키는 Git 폴더 밖의 Windows 로컬 앱 폴더(%LOCALAPPDATA%)에만 안전하게 저장됩니다.</div>
 
-    <div class="live-roster" id="liveRoster">
-      <div class="hint">롤 인게임에 진입하면 상대 5명 챔피언·스펠·아이오니아·룬 상태가 여기에 표시됩니다.</div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="section-title">
-      <span>2. 트리거 즉시 화면 캡처 · 채팅 판독</span>
-      <span class="hint" id="autoCapBadge">대기 중</span>
-    </div>
-
-    <div class="check-list">
-      <label class="check"><input type="checkbox" id="autoCaptureEnabled"> 트리거 조합을 누르면 즉시 채팅창 1장 스샷 후 Vision AI 판독 (음성 미사용 · 1회 1장)</label>
-    </div>
-
-    <div class="field">
-      <label>즉시 스샷을 찍을 트리거 조합 (최대 3개 키/마우스 조합 · 복수 등록 가능 · 롤 조작 가로채기 없음)</label>
-      <div class="trigger-chips" id="triggerComboList"></div>
-
-      <div class="combo-recorder" id="comboRecorder">
-        <div class="combo-recorder-top">
-          <span class="combo-draft" id="comboDraftText">키1 + 키2 + 키3 조합을 자유롭게 추가할 수 있습니다.</span>
-          <div style="display: flex; gap: 6px;">
-            <button type="button" id="comboRecordBtn" style="height: 30px; padding: 0 11px; font-size: 11.5px;">+ 누른 키 녹화</button>
-            <button type="button" id="comboConfirmBtn" class="primary" style="height: 30px; padding: 0 11px; font-size: 11.5px; display: none;">추가</button>
-            <button type="button" id="comboClearBtn" style="height: 30px; padding: 0 10px; font-size: 11.5px; display: none;">초기화</button>
-            <button type="button" id="comboCancelBtn" style="height: 30px; padding: 0 10px; font-size: 11.5px; display: none;">취소</button>
-          </div>
+      <div class="field-two-col">
+        <div class="field">
+          <label for="openaiApiKey">OpenAI API 키 (영구 저장)</label>
+          <input type="password" id="openaiApiKey" placeholder="sk-...">
         </div>
-        <div class="hint" style="margin-top: 0;">원하는 키·마우스를 직접 눌러 등록합니다. (참고: 노트북 <code>Fn</code> 키는 하드웨어 전용이라 <code>Fn+F11</code>처럼 누르면 Windows에 실제 전달되는 키로 자동 인식됩니다.)</div>
-        <div class="combo-presets">
-          <button type="button" data-preset-combo="Tab+MouseLeft">+ Tab+좌클릭 (스펠 핑)</button>
-          <button type="button" data-preset-combo="Alt+MouseLeft">+ Alt+좌클릭 (핑)</button>
-          <button type="button" data-preset-combo="G+MouseLeft">+ G+좌클릭 (핑)</button>
-          <button type="button" data-preset-combo="Tab+Alt+MouseLeft">+ Tab+Alt+좌클릭</button>
-          <button type="button" data-preset-combo="Enter">+ Enter (채팅)</button>
-          <button type="button" data-preset-combo="Tab">+ Tab</button>
-          <button type="button" data-preset-combo="Mouse4">+ Mouse4</button>
+        <div class="field">
+          <label for="geminiApiKey">Gemini API 키 (선택 · Gemini 모델용)</label>
+          <input type="password" id="geminiApiKey" placeholder="AIza... 또는 AQ....">
         </div>
       </div>
-    </div>
 
-    <div class="field-riot" style="grid-template-columns: 1fr 140px; margin-top: 10px;">
       <div class="field">
-        <label for="autoCaptureVisionModel">화면(채팅창) Vision AI 모델</label>
+        <label for="autoCaptureVisionModel">화면 판독 AI 모델</label>
         <select id="autoCaptureVisionModel">
-          <option value="openai:gpt-6.2-sol">1. OpenAI · gpt-6.2-sol | 정확도 100%(high) · 유료</option>
+          <option value="openai:gpt-6.2-sol">1. OpenAI · gpt-6.2-sol | 정확도 최상 · 유료 (추천)</option>
           <option value="openai:gpt-6-luna">2. OpenAI · gpt-6-luna | 정확도 상 · 초저가(유료)</option>
           <option value="gemini:gemini-4-helium">3. Gemini · gemini-4-helium | 정확도 최상 · 무료(20회/일)</option>
           <option value="openai:gpt-5.4-mini">4. OpenAI · gpt-5.4-mini | 정확도 중상(유료)</option>
           <option value="gemini:gemini-3.5-flash-lite">5. Gemini · gemini-3.5-flash-lite | 빠름 · 무료(500회/일)</option>
         </select>
       </div>
-      <div class="field">
-        <label for="autoCaptureReasoningEffort">추론 레벨 (OpenAI)</label>
-        <select id="autoCaptureReasoningEffort">
-          <option value="high">high (100% · ~2.7초)</option>
-          <option value="medium">medium (~1.6초)</option>
-          <option value="low">low (빠름 · ~1.7초)</option>
-          <option value="none">none (Sol은 low 적용)</option>
-        </select>
-      </div>
-    </div>
 
-    <div class="field">
-      <label for="autoCaptureBackgroundPollSec">키 안 눌러도 채팅 변화 감시 (팀원 핑 자동 포착 · 주의: 반투명 채팅 배경 때문에 호출량 크게 증가)</label>
-      <select id="autoCaptureBackgroundPollSec">
-        <option value="0">끄기 (추천 · 트리거 조합 누를 때만 즉시 1장 캡처)</option>
-        <option value="6">켜기 · 6초마다 감시 (판당 ~250회 추가 · 비용 급증 주의)</option>
-        <option value="10">켜기 · 10초마다 감시 (판당 ~150회 추가 · 비용 증가 주의)</option>
-      </select>
-    </div>
+      <div class="cost-preview" id="visionCostPreview">
+        <div class="cost-line">
+          <span id="visionCallsLabel">화면 Vision 1회 / 1판 예상</span>
+          <strong id="visionUnitCostText">-</strong>
+        </div>
+        <div class="cost-line">
+          <span>0~10분 우통 툴팁 판별 추가 (판당 ~3회 · 영감 미확인만)</span>
+          <strong id="visionTooltipCostText">-</strong>
+        </div>
+        <div class="cost-total">
+          <span>월 예상 비용 (하루 10판 · 월 300판 기준)</span>
+          <span id="visionMonthlyCostText">-</span>
+        </div>
+      </div>
+    </section>
 
-    <div class="cost-preview" id="visionCostPreview">
-      <div class="cost-line">
-        <span id="visionCallsLabel">화면 Vision 1회 / 1판 예상</span>
-        <strong id="visionUnitCostText">-</strong>
+    <section class="section">
+      <div class="section-title">
+        <span>2. 캡처 영역 지정 (마우스 드래그 2번)</span>
       </div>
-      <div class="cost-line">
-        <span>0~10분 우통 툴팁 판별 추가 (판당 ~3회 · 영감 미확인만)</span>
-        <strong id="visionTooltipCostText">-</strong>
-      </div>
-      <div class="cost-total">
-        <span>화면 Vision 월 예상 비용 (하루 10판 · 월 300판 기준)</span>
-        <span id="visionMonthlyCostText">-</span>
-      </div>
-    </div>
 
-    <div class="field">
-      <label>채팅창 캡처 영역 (화면 비율 % · 드래그로 바로 지정 가능)</label>
-      <div class="btn-row" style="margin-top: 0; margin-bottom: 6px;">
-        <button type="button" class="primary" id="pickChatRoiBtn">🖱 마우스로 채팅창 영역 드래그 선택</button>
-        <button type="button" id="previewRoiBtn">미리보기</button>
-        <button type="button" id="testVisionBtn">Vision 판독 테스트</button>
-      </div>
-      <div class="roi-grid">
-        <div>
-          <label for="roiX">왼쪽 X%</label>
-          <input type="number" id="roiX" min="0" max="95" step="0.5" value="0">
+      <div class="roi-action-row">
+        <div class="roi-action-meta">
+          <span class="roi-action-title">채팅창 영역 (적 스펠 사용 판독)</span>
+          <span class="roi-action-coords" id="chatRoiSummary">X 0% · Y 54% · 36% × 36%</span>
         </div>
-        <div>
-          <label for="roiY">위쪽 Y%</label>
-          <input type="number" id="roiY" min="0" max="95" step="0.5" value="54">
-        </div>
-        <div>
-          <label for="roiW">가로 W%</label>
-          <input type="number" id="roiW" min="4" max="100" step="0.5" value="36">
-        </div>
-        <div>
-          <label for="roiH">세로 H%</label>
-          <input type="number" id="roiH" min="4" max="100" step="0.5" value="36">
-        </div>
+        <button type="button" class="primary" id="pickChatRoiBtn">🖱 드래그 선택</button>
       </div>
       <div class="roi-preview-box" id="roiPreviewBox">
-        <img id="roiPreviewImg" alt="캡처 영역 미리보기">
+        <img id="roiPreviewImg" alt="채팅창 영역 미리보기">
         <div class="hint" id="roiPreviewResult"></div>
       </div>
-      <div class="hint">Tip: 롤 설정 → 인터페이스 → 채팅 → <b>타임스탬프 표시</b>를 켜두면 채팅 시각 기준으로 쿨타임 오차가 거의 0초입니다. (롤 화면은 <b>테두리 없음</b> 권장)</div>
-    </div>
 
-    <div class="divider"></div>
-
-    <div class="check-list" style="margin-top: 0;">
-      <label class="check"><input type="checkbox" id="cosmicTooltipEnabled"> 게임 시작 0~10분 동안 Tab+클릭 시 스펠 쿨 툴팁으로 우통 정확 판별 (영감 트리 미확인 라인만)</label>
-    </div>
-
-    <div class="field">
-      <label>스펠 쿨 툴팁 캡처 영역 (0~10분 전용 · Tab 클릭 순간 함께 캡처해 254초/300초 등으로 우통 자동 확정)</label>
-      <div class="btn-row" style="margin-top: 0; margin-bottom: 6px;">
-        <button type="button" class="primary" id="pickTooltipRoiBtn">🖱 마우스로 툴팁 영역 드래그 선택</button>
-        <button type="button" id="previewTooltipRoiBtn">툴팁 영역 미리보기</button>
-      </div>
-      <div class="roi-grid">
-        <div>
-          <label for="tipRoiX">왼쪽 X%</label>
-          <input type="number" id="tipRoiX" min="0" max="95" step="0.5" value="68">
+      <div class="roi-action-row">
+        <div class="roi-action-meta">
+          <span class="roi-action-title">스펠 쿨 툴팁 영역 (0~10분 우통 판별용)</span>
+          <span class="roi-action-coords" id="tipRoiSummary">X 68% · Y 48% · 32% × 36%</span>
         </div>
-        <div>
-          <label for="tipRoiY">위쪽 Y%</label>
-          <input type="number" id="tipRoiY" min="0" max="95" step="0.5" value="48">
-        </div>
-        <div>
-          <label for="tipRoiW">가로 W%</label>
-          <input type="number" id="tipRoiW" min="4" max="100" step="0.5" value="32">
-        </div>
-        <div>
-          <label for="tipRoiH">세로 H%</label>
-          <input type="number" id="tipRoiH" min="4" max="100" step="0.5" value="36">
-        </div>
+        <button type="button" class="primary" id="pickTooltipRoiBtn">🖱 드래그 선택</button>
       </div>
       <div class="roi-preview-box" id="tooltipPreviewBox">
         <img id="tooltipPreviewImg" alt="툴팁 영역 미리보기">
         <div class="hint" id="tooltipPreviewResult"></div>
       </div>
-      <div class="hint">영감 트리가 아닌 상대는 검사하지 않으며, 한 번 우통이 확정된 라인 또는 10분 이후에는 추가 캡처하지 않습니다.</div>
-    </div>
-  </section>
 
-  <section class="section">
-    <div class="section-title">
-      <span>3. 수동 마이크 음성 인식 (Toggle-to-Talk)</span>
-    </div>
+      <div class="hint">Tip: 롤 설정 → 인터페이스 → 채팅 → <b>타임스탬프 표시</b>를 켜두고, 화면은 <b>테두리 없음</b>을 권장합니다.</div>
+    </section>
 
-    <div class="row" style="margin-top: 2px;">
-      <label class="check"><input type="checkbox" id="voiceEnabled"> 단축키 음성 인식 사용 (PC 부하 0% 경량 API)</label>
-      <label class="check"><input type="checkbox" id="voiceBeep"> 시작/완료음</label>
-    </div>
+    <section class="section" style="padding: 12px 16px;">
+      <div class="basic-options-row">
+        <label class="check"><input type="checkbox" id="closeOnAram"> 칼바람 나락(ARAM) 진입 시 자동 종료</label>
+        <label class="check"><input type="checkbox" id="voiceBeep"> 시작/감지 알림음</label>
+      </div>
+    </section>
+  </div>
 
-    <div class="field">
-      <label for="voiceHotkeyBtn">녹음 시작 / 전송 단축키</label>
-      <button type="button" class="hotkey-btn" id="voiceHotkeyBtn">
-        <span class="hotkey-value" id="voiceHotkeyValue">F8</span>
-        <span class="hotkey-badge" id="voiceHotkeyBadge">클릭해서 변경</span>
-      </button>
-      <div class="hint" id="voiceHotkeyHint">클릭 후 원하는 키보드 키나 마우스 옆버튼(Mouse4/5)·휠 클릭을 누르면 바로 지정됩니다.</div>
+  <!-- ==================== ADVANCED SETTINGS (세부 · 전문가용 설정) ==================== -->
+  <div id="advancedView" class="view-hidden">
+    <div class="adv-banner">
+      <span>세부 트리거 · AI 추론 · Riot API · 수동 음성 등 고급 설정입니다.</span>
+      <button type="button" id="backToBasicBtn" style="height: 28px; padding: 0 10px; font-size: 11.5px;">← 기본 설정</button>
     </div>
 
-    <div class="divider"></div>
+    <section class="section">
+      <div class="section-title">
+        <span>고급 1 · 트리거 조합 · 화면 캡처 세부 설정</span>
+      </div>
 
-    <div class="field" style="margin-top: 0;">
-      <label for="voiceTranscribeModel">1단계 · 전사 모델 (정확도 &gt; 속도 추천 순위)</label>
-      <select id="voiceTranscribeModel">
-        <option value="openai:gpt-transcribe">1. OpenAI · gpt-transcribe | 정확도 최상 · ~0.6초 · 유료</option>
-        <option value="openai:gpt-4o-transcribe">2. OpenAI · gpt-4o-transcribe | 정확도 최상 · ~0.8초 · 유료</option>
-        <option value="gemini:gemini-transcribe-1">3. Gemini · gemini-transcribe-1 | 정확도 상 · ~0.5초 · 무료(300회/일)</option>
-        <option value="openai:gpt-4o-mini-transcribe">4. OpenAI · gpt-4o-mini-transcribe | 정확도 상 · ~0.5초 · 유료</option>
-        <option value="gemini:gemini-3.5-transcribe">5. Gemini · gemini-3.5-transcribe | 정확도 상 · ~0.6초 · 무료(25회/일)</option>
-      </select>
-    </div>
+      <div class="field" style="margin-top: 0;">
+        <label>즉시 스샷을 찍을 트리거 조합 (최대 3개 키/마우스 조합 · 복수 등록 가능 · 롤 조작 가로채기 없음)</label>
+        <div class="trigger-chips" id="triggerComboList"></div>
 
-    <div class="field-riot" style="grid-template-columns: 1fr 140px; margin-top: 10px;">
+        <div class="combo-recorder" id="comboRecorder">
+          <div class="combo-recorder-top">
+            <span class="combo-draft" id="comboDraftText">키1 + 키2 + 키3 조합을 자유롭게 추가할 수 있습니다.</span>
+            <div style="display: flex; gap: 6px;">
+              <button type="button" id="comboRecordBtn" style="height: 30px; padding: 0 11px; font-size: 11.5px;">+ 누른 키 녹화</button>
+              <button type="button" id="comboConfirmBtn" class="primary" style="height: 30px; padding: 0 11px; font-size: 11.5px; display: none;">추가</button>
+              <button type="button" id="comboClearBtn" style="height: 30px; padding: 0 10px; font-size: 11.5px; display: none;">초기화</button>
+              <button type="button" id="comboCancelBtn" style="height: 30px; padding: 0 10px; font-size: 11.5px; display: none;">취소</button>
+            </div>
+          </div>
+          <div class="hint" style="margin-top: 0;">원하는 키·마우스를 직접 눌러 등록합니다. (노트북 <code>Fn</code> 조합은 Windows에 실제 전달되는 키로 자동 인식)</div>
+          <div class="combo-presets">
+            <button type="button" data-preset-combo="Tab+MouseLeft">+ Tab+좌클릭 (스펠 핑)</button>
+            <button type="button" data-preset-combo="Alt+MouseLeft">+ Alt+좌클릭 (핑)</button>
+            <button type="button" data-preset-combo="G+MouseLeft">+ G+좌클릭 (핑)</button>
+            <button type="button" data-preset-combo="Tab+Alt+MouseLeft">+ Tab+Alt+좌클릭</button>
+            <button type="button" data-preset-combo="Enter">+ Enter (채팅)</button>
+            <button type="button" data-preset-combo="Tab">+ Tab</button>
+            <button type="button" data-preset-combo="Mouse4">+ Mouse4</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-two-col">
+        <div class="field">
+          <label for="autoCaptureReasoningEffort">화면 Vision 추론 레벨 (OpenAI)</label>
+          <select id="autoCaptureReasoningEffort">
+            <option value="high">high (100% · ~2.7초 · 기본)</option>
+            <option value="medium">medium (~1.6초)</option>
+            <option value="low">low (빠름 · ~1.7초)</option>
+            <option value="none">none (Sol은 low 적용)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="autoCaptureBackgroundPollSec">키 안 눌러도 채팅 감시 (비용 주의)</label>
+          <select id="autoCaptureBackgroundPollSec">
+            <option value="0">끄기 (추천 · 트리거 시 1장)</option>
+            <option value="6">켜기 · 6초마다 (비용 급증 주의)</option>
+            <option value="10">켜기 · 10초마다 (비용 증가 주의)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field" style="margin-top: 0;">
+        <label>채팅창 영역 정밀 좌표 (%)</label>
+        <div class="roi-grid">
+          <div>
+            <label for="roiX">왼쪽 X%</label>
+            <input type="number" id="roiX" min="0" max="95" step="0.5" value="0">
+          </div>
+          <div>
+            <label for="roiY">위쪽 Y%</label>
+            <input type="number" id="roiY" min="0" max="95" step="0.5" value="54">
+          </div>
+          <div>
+            <label for="roiW">가로 W%</label>
+            <input type="number" id="roiW" min="4" max="100" step="0.5" value="36">
+          </div>
+          <div>
+            <label for="roiH">세로 H%</label>
+            <input type="number" id="roiH" min="4" max="100" step="0.5" value="36">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="previewRoiBtn">채팅창 미리보기</button>
+          <button type="button" id="testVisionBtn">현재 화면 Vision 판독 테스트</button>
+        </div>
+        <div class="roi-preview-box" id="advRoiPreviewBox">
+          <img id="advRoiPreviewImg" alt="채팅창 영역 미리보기">
+          <div class="hint" id="advRoiPreviewResult"></div>
+        </div>
+      </div>
+
       <div class="field">
-        <label for="voiceInterpretModel">2단계 · 해석 모델 (복잡 문장 보정 · 정확도 &gt; 속도 추천 순위)</label>
-        <select id="voiceInterpretModel">
-          <option value="openai:gpt-6.2-sol">1. OpenAI · gpt-6.2-sol | 정확도 100%(high) · 유료</option>
-          <option value="openai:gpt-6-luna">2. OpenAI · gpt-6-luna | 정확도 상 · 초저가(유료)</option>
-          <option value="gemini:gemini-4-helium">3. Gemini · gemini-4-helium | 정확도 최상 · 무료(20회/일)</option>
-          <option value="openai:gpt-5.4-mini">4. OpenAI · gpt-5.4-mini | 정확도 중상 · 유료</option>
-          <option value="local">5. 사용 안 함 (로컬 파서만) | 정확도 중상 · 0초 · 완전 무료</option>
+        <label>스펠 쿨 툴팁 영역 정밀 좌표 (% · 0~10분 우통 판별)</label>
+        <div class="roi-grid">
+          <div>
+            <label for="tipRoiX">왼쪽 X%</label>
+            <input type="number" id="tipRoiX" min="0" max="95" step="0.5" value="68">
+          </div>
+          <div>
+            <label for="tipRoiY">위쪽 Y%</label>
+            <input type="number" id="tipRoiY" min="0" max="95" step="0.5" value="48">
+          </div>
+          <div>
+            <label for="tipRoiW">가로 W%</label>
+            <input type="number" id="tipRoiW" min="4" max="100" step="0.5" value="32">
+          </div>
+          <div>
+            <label for="tipRoiH">세로 H%</label>
+            <input type="number" id="tipRoiH" min="4" max="100" step="0.5" value="36">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="previewTooltipRoiBtn">툴팁 영역 미리보기</button>
+        </div>
+        <div class="roi-preview-box" id="advTooltipPreviewBox">
+          <img id="advTooltipPreviewImg" alt="툴팁 영역 미리보기">
+          <div class="hint" id="advTooltipPreviewResult"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">
+        <span>고급 2 · 롤 실시간 API · Riot API 세부 설정</span>
+        <span class="hint" id="cosmicStatusHint"></span>
+      </div>
+
+      <div class="check-list">
+        <label class="check"><input type="checkbox" id="liveClientEnabled"> Live Client API 연동 사용 (127.0.0.1:2999)</label>
+        <label class="check"><input type="checkbox" id="autoSpells"> 상대 스펠 · 강화 텔 자동 반영</label>
+        <label class="check"><input type="checkbox" id="autoIonian"> 아이오니아 장화(미드 퀘스트 '핏빛 명석함' +20 포함) 자동 반영</label>
+        <label class="check"><input type="checkbox" id="autoCosmicFromInspiration"> 영감(Inspiration) 룬 트리만으로 우통 미리 체크 (비추천 · 0~10분 툴팁 판별 사용 시 자동 무시)</label>
+      </div>
+
+      <div class="field-riot">
+        <div class="field">
+          <label for="riotApiKey">Riot API 키 (선택 · 1판당 2회 호출 · 24시간 만료)</label>
+          <input type="password" id="riotApiKey" placeholder="RGAPI-... (비워두면 0~10분 툴팁 판별 사용)">
+        </div>
+        <div class="field">
+          <label for="riotRegion">서버</label>
+          <select id="riotRegion">
+            <option value="kr">KR</option>
+            <option value="jp1">JP</option>
+            <option value="na1">NA</option>
+            <option value="euw1">EUW</option>
+            <option value="eun1">EUNE</option>
+            <option value="oc1">OCE</option>
+            <option value="tw2">TW</option>
+            <option value="vn2">VN</option>
+            <option value="sg2">SG</option>
+          </select>
+        </div>
+      </div>
+      <div class="hint">모든 API 키는 Git 폴더 밖의 Windows 로컬 앱 폴더(%LOCALAPPDATA%)에만 안전하게 저장됩니다.</div>
+
+      <div class="live-roster" id="liveRoster">
+        <div class="hint">롤 인게임에 진입하면 상대 5명 챔피언·스펠·아이오니아·룬 상태가 여기에 표시됩니다.</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">
+        <span>고급 3 · 수동 마이크 음성 인식 (Toggle-to-Talk)</span>
+      </div>
+
+      <div class="row" style="margin-top: 2px;">
+        <label class="check"><input type="checkbox" id="voiceEnabled"> 단축키 음성 인식 사용 (PC 부하 0% 경량 API)</label>
+      </div>
+
+      <div class="field">
+        <label for="voiceHotkeyBtn">녹음 시작 / 전송 단축키</label>
+        <button type="button" class="hotkey-btn" id="voiceHotkeyBtn">
+          <span class="hotkey-value" id="voiceHotkeyValue">F8</span>
+          <span class="hotkey-badge" id="voiceHotkeyBadge">클릭해서 변경</span>
+        </button>
+        <div class="hint" id="voiceHotkeyHint">클릭 후 원하는 키보드 키나 마우스 옆버튼(Mouse4/5)·휠 클릭을 누르면 바로 지정됩니다.</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field" style="margin-top: 0;">
+        <label for="voiceTranscribeModel">1단계 · 전사 모델 (정확도 &gt; 속도 추천 순위)</label>
+        <select id="voiceTranscribeModel">
+          <option value="openai:gpt-transcribe">1. OpenAI · gpt-transcribe | 정확도 최상 · ~0.6초 · 유료</option>
+          <option value="openai:gpt-4o-transcribe">2. OpenAI · gpt-4o-transcribe | 정확도 최상 · ~0.8초 · 유료</option>
+          <option value="gemini:gemini-transcribe-1">3. Gemini · gemini-transcribe-1 | 정확도 상 · ~0.5초 · 무료(300회/일)</option>
+          <option value="openai:gpt-4o-mini-transcribe">4. OpenAI · gpt-4o-mini-transcribe | 정확도 상 · ~0.5초 · 유료</option>
+          <option value="gemini:gemini-3.5-transcribe">5. Gemini · gemini-3.5-transcribe | 정확도 상 · ~0.6초 · 무료(25회/일)</option>
         </select>
       </div>
-      <div class="field">
-        <label for="voiceInterpretReasoningEffort">추론 레벨 (OpenAI)</label>
-        <select id="voiceInterpretReasoningEffort">
-          <option value="high">high (100% · ~2.7초)</option>
-          <option value="medium">medium (~1.6초)</option>
-          <option value="low">low (빠름 · ~1.7초)</option>
-          <option value="none">none (Sol은 low 적용)</option>
-        </select>
-      </div>
-    </div>
 
-    <div class="cost-preview" id="costPreview">
-      <div class="cost-line">
-        <span>1단계 전사 예상 (월 300판 · 6,000회)</span>
-        <strong id="stage1CostText">-</strong>
+      <div class="field-riot" style="grid-template-columns: 1fr 140px; margin-top: 10px;">
+        <div class="field">
+          <label for="voiceInterpretModel">2단계 · 해석 모델 (복잡 문장 보정)</label>
+          <select id="voiceInterpretModel">
+            <option value="openai:gpt-6.2-sol">1. OpenAI · gpt-6.2-sol | 정확도 100%(high) · 유료</option>
+            <option value="openai:gpt-6-luna">2. OpenAI · gpt-6-luna | 정확도 상 · 초저가(유료)</option>
+            <option value="gemini:gemini-4-helium">3. Gemini · gemini-4-helium | 정확도 최상 · 무료(20회/일)</option>
+            <option value="openai:gpt-5.4-mini">4. OpenAI · gpt-5.4-mini | 정확도 중상 · 유료</option>
+            <option value="local">5. 사용 안 함 (로컬 파서만) | 정확도 중상 · 0초 · 완전 무료</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="voiceInterpretReasoningEffort">추론 레벨 (OpenAI)</label>
+          <select id="voiceInterpretReasoningEffort">
+            <option value="high">high (100% · ~2.7초)</option>
+            <option value="medium">medium (~1.6초)</option>
+            <option value="low">low (빠름 · ~1.7초)</option>
+            <option value="none">none (Sol은 low 적용)</option>
+          </select>
+        </div>
       </div>
-      <div class="cost-line">
-        <span>2단계 해석 예상 (복잡 문장 ~15% · 900회)</span>
-        <strong id="stage2CostText">-</strong>
-      </div>
-      <div class="cost-total">
-        <span>선택 조합 월 예상 비용 (하루 10판 기준)</span>
-        <span id="totalCostText">-</span>
-      </div>
-    </div>
 
-    <div class="field-two-col">
-      <div class="field">
-        <label for="geminiApiKey">Gemini API 키 (영구 저장)</label>
-        <input type="password" id="geminiApiKey" placeholder="AIza... 또는 AQ....">
+      <div class="cost-preview" id="costPreview">
+        <div class="cost-line">
+          <span>1단계 전사 예상 (월 300판 · 6,000회)</span>
+          <strong id="stage1CostText">-</strong>
+        </div>
+        <div class="cost-line">
+          <span>2단계 해석 예상 (복잡 문장 ~15% · 900회)</span>
+          <strong id="stage2CostText">-</strong>
+        </div>
+        <div class="cost-total">
+          <span>음성 조합 월 예상 비용 (하루 10판 기준)</span>
+          <span id="totalCostText">-</span>
+        </div>
       </div>
-      <div class="field">
-        <label for="openaiApiKey">OpenAI API 키 (영구 저장)</label>
-        <input type="password" id="openaiApiKey" placeholder="sk-...">
-      </div>
-    </div>
-    <div class="hint">1단계와 2단계는 서로 다른 회사 모델로 자유롭게 교차 조합할 수 있습니다.</div>
 
-    <div class="divider"></div>
+      <div class="divider"></div>
 
-    <div class="field" style="margin-top: 0;">
-      <label for="voiceTestInput">명령어 파서 즉시 테스트 (API 키 없이 테스트 가능)</label>
-      <div class="test-row">
-        <input type="text" id="voiceTestInput" placeholder="예: 미드 탑 노플 / 정글 노텔 아니다 정글 노플">
-        <button type="button" id="voiceTestBtn">적용 테스트</button>
+      <div class="field" style="margin-top: 0;">
+        <label for="voiceTestInput">명령어 파서 즉시 테스트 (API 키 없이 테스트 가능)</label>
+        <div class="test-row">
+          <input type="text" id="voiceTestInput" placeholder="예: 미드 탑 노플 / 정글 노텔 아니다 정글 노플">
+          <button type="button" id="voiceTestBtn">적용 테스트</button>
+        </div>
+        <div class="hint" id="voiceTestResult"></div>
       </div>
-      <div class="hint" id="voiceTestResult"></div>
-    </div>
-  </section>
+    </section>
+  </div>
 
   <div class="footer">
-    <div class="save-msg" id="saveMsg"></div>
+    <div class="footer-left">
+      <button type="button" class="adv-btn" id="toggleAdvancedBtn">⚙ 고급 설정</button>
+      <div class="save-msg" id="saveMsg"></div>
+    </div>
     <button type="button" class="primary" id="saveBtn">설정 저장</button>
   </div>
 
@@ -1282,6 +1414,25 @@
           : "대기 중";
       });
 
+      let advancedMode = false;
+      function setAdvancedMode(open) {
+        advancedMode = Boolean(open);
+        $("basicView").classList.toggle("view-hidden", advancedMode);
+        $("advancedView").classList.toggle("view-hidden", !advancedMode);
+        $("pageTitle").textContent = advancedMode ? "고급 설정" : "오버레이 설정";
+        $("toggleAdvancedBtn").textContent = advancedMode ? "← 기본 설정" : "⚙ 고급 설정";
+        stopHotkeyCapture();
+        stopComboRecording();
+        window.scrollTo(0, 0);
+      }
+
+      $("toggleAdvancedBtn").addEventListener("click", () => setAdvancedMode(!advancedMode));
+      $("backToBasicBtn").addEventListener("click", () => setAdvancedMode(false));
+
+      ["roiX", "roiY", "roiW", "roiH", "tipRoiX", "tipRoiY", "tipRoiW", "tipRoiH"].forEach(id => {
+        $(id).addEventListener("input", updateRoiSummaries);
+      });
+
       $("voiceHotkeyBtn").addEventListener("click", () => startHotkeyCapture());
       $("voiceTranscribeModel").addEventListener("change", updateCostPreview);
       $("voiceInterpretModel").addEventListener("change", updateCostPreview);
@@ -1453,7 +1604,17 @@
       $("tipRoiH").value = tipRoi.hPct;
 
       updateHotkeyButtons();
+      updateRoiSummaries();
       updateCostPreview();
+    }
+
+    function updateRoiSummaries() {
+      const chat = readRoiFromForm();
+      const tip = readTooltipRoiFromForm();
+      const chatEl = $("chatRoiSummary");
+      const tipEl = $("tipRoiSummary");
+      if (chatEl) chatEl.textContent = `X ${chat.xPct}% · Y ${chat.yPct}% · ${chat.wPct}% × ${chat.hPct}%`;
+      if (tipEl) tipEl.textContent = `X ${tip.xPct}% · Y ${tip.yPct}% · ${tip.wPct}% × ${tip.hPct}%`;
     }
 
     function readRoiFromForm() {
@@ -1486,6 +1647,7 @@
         $("tipRoiY").value = res.roi.yPct;
         $("tipRoiW").value = res.roi.wPct;
         $("tipRoiH").value = res.roi.hPct;
+        updateRoiSummaries();
         if (res.preview?.jpegBase64) {
           $("tooltipPreviewBox").classList.add("visible");
           $("tooltipPreviewImg").src = `data:image/jpeg;base64,${res.preview.jpegBase64}`;
@@ -1498,6 +1660,7 @@
         $("roiY").value = res.roi.yPct;
         $("roiW").value = res.roi.wPct;
         $("roiH").value = res.roi.hPct;
+        updateRoiSummaries();
         if (res.preview?.jpegBase64) {
           $("roiPreviewBox").classList.add("visible");
           $("roiPreviewImg").src = `data:image/jpeg;base64,${res.preview.jpegBase64}`;
@@ -1510,8 +1673,9 @@
     }
 
     async function runTooltipRoiPreview() {
-      const box = $("tooltipPreviewBox");
-      const resEl = $("tooltipPreviewResult");
+      const box = $("advTooltipPreviewBox") || $("tooltipPreviewBox");
+      const img = $("advTooltipPreviewImg") || $("tooltipPreviewImg");
+      const resEl = $("advTooltipPreviewResult") || $("tooltipPreviewResult");
       box.classList.add("visible");
       resEl.textContent = "툴팁 영역 캡처 중...";
       const res = await window.overlayAPI.captureRoiPreview(readTooltipRoiFromForm());
@@ -1519,13 +1683,14 @@
         resEl.textContent = `캡처 실패: ${res?.error || "오류"}`;
         return;
       }
-      $("tooltipPreviewImg").src = `data:image/jpeg;base64,${res.jpegBase64}`;
+      img.src = `data:image/jpeg;base64,${res.jpegBase64}`;
       resEl.textContent = `캡처 완료 (${res.width}×${res.height}) — Tab 스펠 툴팁(재사용 대기시간 초)이 이 영역 안에 들어오면 됩니다!`;
     }
 
     async function runRoiPreview() {
-      const box = $("roiPreviewBox");
-      const resEl = $("roiPreviewResult");
+      const box = $("advRoiPreviewBox") || $("roiPreviewBox");
+      const img = $("advRoiPreviewImg") || $("roiPreviewImg");
+      const resEl = $("advRoiPreviewResult") || $("roiPreviewResult");
       box.classList.add("visible");
       resEl.textContent = "화면 영역 캡처 중...";
       const res = await window.overlayAPI.captureRoiPreview(readRoiFromForm());
@@ -1533,13 +1698,14 @@
         resEl.textContent = `캡처 실패: ${res?.error || "오류"}`;
         return;
       }
-      $("roiPreviewImg").src = `data:image/jpeg;base64,${res.jpegBase64}`;
+      img.src = `data:image/jpeg;base64,${res.jpegBase64}`;
       resEl.textContent = `캡처 완료 (${res.width}×${res.height}) — 롤 채팅창이 이 영역 안에 들어오면 완벽합니다!`;
     }
 
     async function runVisionTest() {
-      const box = $("roiPreviewBox");
-      const resEl = $("roiPreviewResult");
+      const box = $("advRoiPreviewBox") || $("roiPreviewBox");
+      const img = $("advRoiPreviewImg") || $("roiPreviewImg");
+      const resEl = $("advRoiPreviewResult") || $("roiPreviewResult");
       box.classList.add("visible");
       resEl.textContent = "캡처 후 Vision AI 판독 중...";
       await saveForm();
@@ -1548,7 +1714,7 @@
         resEl.textContent = `Vision 테스트 실패: ${res?.error || "오류"}`;
         return;
       }
-      $("roiPreviewImg").src = `data:image/jpeg;base64,${res.jpegBase64}`;
+      img.src = `data:image/jpeg;base64,${res.jpegBase64}`;
       const found = (res.events || [])
         .map(e => `${e.lane} ${e.spellId.replace("Summoner", "")}${e.chatTimestampSec !== null ? ` @${formatClock(e.chatTimestampSec)}` : ""}`)
         .join(", ");
