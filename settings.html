@@ -334,7 +334,7 @@
         <label for="voiceProvider">사용할 음성 엔진</label>
         <select id="voiceProvider">
           <option value="gemini">Gemini (Google AI Studio · 무료 티어 가능)</option>
-          <option value="openai">OpenAI (GPT Transcribe + Mini 결합)</option>
+          <option value="openai">OpenAI (GPT Transcribe + GPT-5.4 결합)</option>
         </select>
       </div>
       <div class="field">
@@ -404,7 +404,8 @@
         { value: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite (빠른 범용 · ~1초)" }
       ],
       openai: [
-        { value: "", label: "2단계 결합 (추천 · gpt-transcribe + gpt-4.1-mini)" },
+        { value: "", label: "2단계 결합 (추천 · gpt-transcribe + gpt-5.4-nano)" },
+        { value: "hybrid:gpt-5.4-mini", label: "2단계 결합 고정확도 (gpt-transcribe + gpt-5.4-mini)" },
         { value: "gpt-transcribe", label: "gpt-transcribe (전사 단독 · ~0.6초)" },
         { value: "gpt-4o-mini-transcribe", label: "gpt-4o-mini-transcribe (전사 단독 · ~0.5초)" },
         { value: "gpt-4o-transcribe", label: "gpt-4o-transcribe (고품질 전사 · ~0.8초)" }
