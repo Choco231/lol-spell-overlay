@@ -23,20 +23,23 @@
 
     body {
       margin: 0;
-      padding: 14px;
-      background: var(--bg);
+      padding: 16px 18px 12px;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(76, 201, 240, 0.08), transparent 36%),
+        var(--bg);
       color: var(--text);
       font-size: 13px;
       line-height: 1.45;
     }
 
     h1 {
-      margin: 0 0 12px;
+      margin: 0 0 14px;
       font-size: 16px;
+      font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
     }
 
     .status-pill {
@@ -73,31 +76,41 @@
     .section {
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 12px;
+      border-radius: 12px;
+      padding: 14px 16px;
       margin-bottom: 12px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
     }
 
     .section-title {
-      margin: 0 0 8px;
+      margin: 0 0 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
       font-size: 13px;
       font-weight: 700;
       color: var(--accent);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
     }
 
     .row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       margin: 7px 0;
     }
 
+    .check-list {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
     .check {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 8px;
       cursor: pointer;
@@ -109,37 +122,66 @@
       width: 15px;
       height: 15px;
       margin: 0;
+      flex: 0 0 15px;
     }
 
     .field {
       display: grid;
-      gap: 4px;
-      margin: 8px 0;
+      gap: 5px;
+      margin: 10px 0 0;
+      min-width: 0;
     }
 
     .field label {
       font-size: 11.5px;
+      font-weight: 600;
       color: var(--muted);
     }
 
-    .field-inline {
+    .field-riot {
       display: grid;
-      grid-template-columns: 1fr 170px;
+      grid-template-columns: 1fr 96px;
       gap: 10px;
+      align-items: end;
+    }
+
+    .field-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .field-two-col .field,
+    .field-riot .field {
+      margin-top: 0;
+    }
+
+    .divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.07);
+      margin: 12px 0;
     }
 
     input[type="text"],
     input[type="password"],
     select {
       width: 100%;
-      padding: 7px 9px;
-      border-radius: 7px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 8px;
       border: 1px solid var(--line);
       background-color: #161e2e;
       color: #eef4ff;
       font: inherit;
       font-size: 12.5px;
       outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+
+    select {
+      cursor: pointer;
+      text-overflow: ellipsis;
     }
 
     select option,
@@ -149,7 +191,8 @@
     }
 
     input:focus, select:focus {
-      border-color: rgba(76, 201, 240, 0.7);
+      border-color: rgba(76, 201, 240, 0.75);
+      box-shadow: 0 0 0 2px rgba(76, 201, 240, 0.14);
     }
 
     .hint {
@@ -194,69 +237,108 @@
     }
 
     .test-row {
-      display: flex;
-      gap: 6px;
-      margin-top: 6px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
     }
 
     button {
+      height: 36px;
       border: 1px solid var(--line);
-      border-radius: 7px;
+      border-radius: 8px;
       background: rgba(255, 255, 255, 0.08);
       color: var(--text);
-      padding: 7px 12px;
+      padding: 0 14px;
       font: inherit;
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
+      transition: border-color .15s ease, background .15s ease;
     }
 
     button:hover {
       border-color: rgba(76, 201, 240, 0.65);
+      background: rgba(255, 255, 255, 0.11);
     }
 
     button.primary {
       background: linear-gradient(135deg, #38bdf8, #4361ee);
       border-color: transparent;
       color: #07101d;
+      padding: 0 18px;
+    }
+
+    button.primary:hover {
+      filter: brightness(1.06);
     }
 
     .hotkey-btn {
       width: 100%;
-      padding: 7px 9px;
-      border-radius: 7px;
-      border: 1px solid var(--line);
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--text);
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(76, 201, 240, 0.35);
+      background: #161e2e;
+      color: #e6f4ff;
       font: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      text-align: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       cursor: pointer;
       transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
     }
 
     .hotkey-btn:hover {
-      border-color: rgba(76, 201, 240, 0.65);
+      border-color: rgba(76, 201, 240, 0.8);
+      background: #1a2438;
+    }
+
+    .hotkey-btn .hotkey-value {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hotkey-btn .hotkey-badge {
+      flex: 0 0 auto;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(76, 201, 240, 0.14);
+      color: #8be0ff;
+      border: 1px solid rgba(76, 201, 240, 0.3);
     }
 
     .hotkey-btn.capturing {
       border-color: rgba(255, 209, 102, 0.95);
       background: rgba(255, 209, 102, 0.14);
       color: #ffe394;
-      box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.25);
+      box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.22);
+    }
+
+    .hotkey-btn.capturing .hotkey-badge {
+      background: rgba(255, 209, 102, 0.22);
+      color: #ffe394;
+      border-color: rgba(255, 209, 102, 0.55);
     }
 
     .footer {
       position: sticky;
       bottom: 0;
-      background: rgba(11, 15, 24, 0.94);
-      padding: 10px 0 4px;
+      background: rgba(11, 15, 24, 0.92);
+      backdrop-filter: blur(8px);
+      padding: 10px 0 6px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       border-top: 1px solid var(--line);
     }
 
@@ -283,23 +365,15 @@
       <span class="hint" id="cosmicStatusHint"></span>
     </div>
 
-    <div class="row">
+    <div class="check-list">
       <label class="check"><input type="checkbox" id="liveClientEnabled"> Live Client API 연동 사용 (127.0.0.1:2999)</label>
-    </div>
-    <div class="row">
       <label class="check"><input type="checkbox" id="autoSpells"> 상대 스펠 · 강화 텔 자동 반영</label>
-    </div>
-    <div class="row">
       <label class="check"><input type="checkbox" id="autoIonian"> 아이오니아 장화(미드 퀘스트 '핏빛 명석함' +20 포함) 자동 반영</label>
-    </div>
-    <div class="row">
       <label class="check"><input type="checkbox" id="autoCosmicFromInspiration"> 영감(Inspiration) 룬 트리 감지 시 우주적 통찰력 자동 체크</label>
-    </div>
-    <div class="row">
       <label class="check"><input type="checkbox" id="closeOnAram"> 칼바람 나락(ARAM) 감지 시 오버레이 자동 종료</label>
     </div>
 
-    <div class="field-inline">
+    <div class="field-riot">
       <div class="field">
         <label for="riotApiKey">Riot API 키 (선택 · 입력 시 우주적 통찰력 100% 정확 조회)</label>
         <input type="password" id="riotApiKey" placeholder="RGAPI-... (비워두면 영감 트리 자동 체크 사용)">
@@ -328,65 +402,67 @@
 
   <section class="section">
     <div class="section-title">
-      <span>2. 마이크 음성 인식 (Push-to-Talk)</span>
+      <span>2. 마이크 음성 인식 (Toggle-to-Talk)</span>
     </div>
 
-    <div class="row">
+    <div class="row" style="margin-top: 2px;">
       <label class="check"><input type="checkbox" id="voiceEnabled"> 단축키 음성 인식 사용 (PC 부하 0% 경량 API)</label>
-    </div>
-
-    <div class="field-inline">
-      <div class="field">
-        <label for="voiceTranscribeModel">1단계 · 전사 모델 (음성 → 텍스트)</label>
-        <select id="voiceTranscribeModel">
-          <option value="gemini:gemini-transcribe-1">Gemini · gemini-transcribe-1 (추천 · 무료 300회/일 · ~0.5초)</option>
-          <option value="gemini:gemini-3.5-transcribe">Gemini · gemini-3.5-transcribe (무료 25회/일 · ~0.6초)</option>
-          <option value="openai:gpt-transcribe">OpenAI · gpt-transcribe (최신 전사 · ~0.6초)</option>
-          <option value="openai:gpt-4o-mini-transcribe">OpenAI · gpt-4o-mini-transcribe (초저가 · ~0.5초)</option>
-          <option value="openai:gpt-4o-transcribe">OpenAI · gpt-4o-transcribe (고품질 · ~0.8초)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="voiceHotkeyBtn">단축키 (키/마우스)</label>
-        <button type="button" class="hotkey-btn" id="voiceHotkeyBtn">F8</button>
-      </div>
-    </div>
-    <div class="hint" id="voiceHotkeyHint">키보드 단축키뿐 아니라 마우스 옆버튼(Mouse4/Mouse5)·휠 클릭도 바로 지정할 수 있습니다.</div>
-
-    <div class="field-inline">
-      <div class="field">
-        <label for="voiceInterpretModel">2단계 · 해석 모델 (복잡 문장 · 오타 보정 · 교차 조합 가능)</label>
-        <select id="voiceInterpretModel">
-          <option value="openai:gpt-6-luna">OpenAI · gpt-6-luna (최신 추천 · 초고속 · 월 ~25원)</option>
-          <option value="openai:gpt-6.2-sol">OpenAI · gpt-6.2-sol (최상 문맥 정확도 · 월 ~450원)</option>
-          <option value="openai:gpt-5.4-nano">OpenAI · gpt-5.4-nano (초고속 · 초저가)</option>
-          <option value="openai:gpt-5.4-mini">OpenAI · gpt-5.4-mini (고정확도)</option>
-          <option value="gemini:gemini-4-helium">Gemini · gemini-4-helium (무료 20회/일 · 문맥 최상)</option>
-          <option value="gemini:gemini-3.5-flash-lite">Gemini · gemini-3.5-flash-lite (무료 500회/일 · 빠름)</option>
-          <option value="local">사용 안 함 (로컬 파서만 · 최속 · 추가 비용 0)</option>
-        </select>
-      </div>
-      <div class="field" style="align-self: end;">
-        <label class="check" style="padding: 6px 0;"><input type="checkbox" id="voiceBeep"> 시작/완료음</label>
-      </div>
+      <label class="check"><input type="checkbox" id="voiceBeep"> 시작/완료음</label>
     </div>
 
     <div class="field">
-      <label for="geminiApiKey">Gemini API 키 (영구 저장)</label>
-      <input type="password" id="geminiApiKey" placeholder="AIza... 또는 AQ.... (Google AI Studio)">
+      <label for="voiceHotkeyBtn">녹음 시작 / 전송 단축키</label>
+      <button type="button" class="hotkey-btn" id="voiceHotkeyBtn">
+        <span class="hotkey-value" id="voiceHotkeyValue">F8</span>
+        <span class="hotkey-badge" id="voiceHotkeyBadge">클릭해서 변경</span>
+      </button>
+      <div class="hint" id="voiceHotkeyHint">클릭 후 원하는 키보드 키나 마우스 옆버튼(Mouse4/5)·휠 클릭을 누르면 바로 지정됩니다.</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="field" style="margin-top: 0;">
+      <label for="voiceTranscribeModel">1단계 · 전사 모델 (음성 → 텍스트)</label>
+      <select id="voiceTranscribeModel">
+        <option value="gemini:gemini-transcribe-1">Gemini · gemini-transcribe-1 (추천 · 무료 300회/일 · ~0.5초)</option>
+        <option value="gemini:gemini-3.5-transcribe">Gemini · gemini-3.5-transcribe (무료 25회/일 · ~0.6초)</option>
+        <option value="openai:gpt-transcribe">OpenAI · gpt-transcribe (최신 전사 · ~0.6초)</option>
+        <option value="openai:gpt-4o-mini-transcribe">OpenAI · gpt-4o-mini-transcribe (초저가 · ~0.5초)</option>
+        <option value="openai:gpt-4o-transcribe">OpenAI · gpt-4o-transcribe (고품질 · ~0.8초)</option>
+      </select>
     </div>
 
     <div class="field">
-      <label for="openaiApiKey">OpenAI API 키 (영구 저장)</label>
-      <input type="password" id="openaiApiKey" placeholder="sk-... (OpenAI Platform)">
+      <label for="voiceInterpretModel">2단계 · 해석 모델 (복잡 문장 · 오타 보정 · 교차 조합 가능)</label>
+      <select id="voiceInterpretModel">
+        <option value="openai:gpt-6-luna">OpenAI · gpt-6-luna (최신 추천 · 초고속 · 월 ~25원)</option>
+        <option value="openai:gpt-6.2-sol">OpenAI · gpt-6.2-sol (최상 문맥 정확도 · 월 ~450원)</option>
+        <option value="openai:gpt-5.4-nano">OpenAI · gpt-5.4-nano (초고속 · 초저가)</option>
+        <option value="openai:gpt-5.4-mini">OpenAI · gpt-5.4-mini (고정확도)</option>
+        <option value="gemini:gemini-4-helium">Gemini · gemini-4-helium (무료 20회/일 · 문맥 최상)</option>
+        <option value="gemini:gemini-3.5-flash-lite">Gemini · gemini-3.5-flash-lite (무료 500회/일 · 빠름)</option>
+        <option value="local">사용 안 함 (로컬 파서만 · 최속 · 추가 비용 0)</option>
+      </select>
     </div>
 
-    <div class="hint">예: <b>1단계 Gemini Transcribe 1(무료) + 2단계 OpenAI gpt-5.4-nano</b>처럼 서로 다른 회사를 자유롭게 조합할 수 있습니다!</div>
+    <div class="field-two-col">
+      <div class="field">
+        <label for="geminiApiKey">Gemini API 키 (영구 저장)</label>
+        <input type="password" id="geminiApiKey" placeholder="AIza... 또는 AQ....">
+      </div>
+      <div class="field">
+        <label for="openaiApiKey">OpenAI API 키 (영구 저장)</label>
+        <input type="password" id="openaiApiKey" placeholder="sk-...">
+      </div>
+    </div>
+    <div class="hint">예: <b>1단계 Gemini Transcribe 1(무료) + 2단계 OpenAI gpt-6-luna</b>처럼 회사를 자유롭게 조합할 수 있습니다.</div>
 
-    <div class="field">
+    <div class="divider"></div>
+
+    <div class="field" style="margin-top: 0;">
       <label for="voiceTestInput">명령어 파서 즉시 테스트 (API 키 없이 테스트 가능)</label>
       <div class="test-row">
-        <input type="text" id="voiceTestInput" placeholder="예: 미드 노플 / 오리 노플 / 서폿 탈진">
+        <input type="text" id="voiceTestInput" placeholder="예: 미드 탑 노플 / 정글 노텔 아니다 정글 노플">
         <button type="button" id="voiceTestBtn">적용 테스트</button>
       </div>
       <div class="hint" id="voiceTestResult"></div>
@@ -426,10 +502,13 @@
 
     function updateHotkeyButtons() {
       const vBtn = $("voiceHotkeyBtn");
+      const vVal = $("voiceHotkeyValue");
+      const vBadge = $("voiceHotkeyBadge");
       vBtn.classList.toggle("capturing", capturingVoiceHotkey);
-      vBtn.textContent = capturingVoiceHotkey
-        ? "키 / 마우스 버튼 누르기... (Esc 취소)"
+      vVal.textContent = capturingVoiceHotkey
+        ? "원하는 키 또는 마우스 버튼을 누르세요..."
         : formatHotkeyLabel(currentVoiceHotkey);
+      vBadge.textContent = capturingVoiceHotkey ? "Esc 취소" : "클릭해서 변경";
     }
 
     function startHotkeyCapture() {
