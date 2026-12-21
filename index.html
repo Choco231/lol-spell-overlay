@@ -332,9 +332,9 @@
     }
 
     .live-dot {
-      width: 6px;
-      height: 6px;
-      flex: 0 0 6px;
+      width: 7px;
+      height: 7px;
+      flex: 0 0 7px;
       border-radius: 50%;
       background: rgba(148, 163, 184, .45);
       transition: background .2s ease, box-shadow .2s ease;
@@ -346,9 +346,9 @@
     }
 
     .live-dot.watching {
-      background: var(--accent);
-      box-shadow: 0 0 8px rgba(76, 201, 240, .95);
-      animation: micPulse 1.1s infinite ease-in-out;
+      background: #ff5d73;
+      box-shadow: 0 0 9px rgba(255, 93, 115, .95);
+      animation: micPulse 0.8s infinite ease-in-out;
     }
 
     .opacity-control input {
@@ -475,40 +475,6 @@
     .overlay-toast.error {
       border-color: rgba(255, 93, 115, .75);
       color: #ffd8dd;
-    }
-
-    .auto-cap-banner {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      margin-top: 3px;
-      padding: 2px 5px;
-      border-radius: 5px;
-      border: 1px solid rgba(255, 93, 115, .65);
-      background: rgba(255, 93, 115, .18);
-      color: #ffd8dd;
-      font-size: 10px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      pointer-events: none;
-    }
-
-    .auto-cap-banner.active {
-      display: flex;
-    }
-
-    .auto-cap-dot {
-      width: 6px;
-      height: 6px;
-      flex: 0 0 6px;
-      border-radius: 50%;
-      background: #ff5d73;
-      box-shadow: 0 0 6px rgba(255, 93, 115, .95);
-      animation: micPulse 0.9s infinite ease-in-out;
     }
 
     .right-click-lock.locked {
@@ -843,10 +809,6 @@
         <button id="seedBtn" class="ghost">자주 쓰는 조합</button>
       </div>
       <div class="board" id="board"></div>
-      <div class="auto-cap-banner" id="autoCapBanner" aria-live="polite">
-        <span class="auto-cap-dot"></span>
-        <span id="autoCapBannerText">녹화 중</span>
-      </div>
     </section>
   </main>
 
@@ -933,8 +895,6 @@
     const micBtn = document.querySelector("#micBtn");
     const settingsBtn = document.querySelector("#settingsBtn");
     const overlayToast = document.querySelector("#overlayToast");
-    const autoCapBanner = document.querySelector("#autoCapBanner");
-    const autoCapBannerText = document.querySelector("#autoCapBannerText");
     const isElectron = Boolean(window.overlayAPI);
     let closeMenuTimer = null;
     let pickerTimer = null;
@@ -1079,23 +1039,12 @@
       }
     }
 
-    function updateAutoCapBanner() {
-      if (!autoCapBanner || !autoCapBannerText) return;
-      if (!autoCaptureState.active) {
-        autoCapBanner.classList.remove("active");
-        return;
-      }
-      autoCapBannerText.textContent = "스샷 판독 중...";
-      autoCapBanner.classList.add("active");
-    }
-
     function handleAutoCaptureStatus(status) {
       const wasActive = autoCaptureState.active;
       const nextActive = Boolean(status?.active);
       autoCaptureState.active = nextActive;
       autoCaptureState.triggerKey = String(status?.triggerKey || "");
       updateLiveIndicator();
-      updateAutoCapBanner();
 
       if (!wasActive && nextActive) {
         playVoiceTone(740, 55);
@@ -1958,7 +1907,6 @@
         saveState();
       }
       updateLiveIndicator();
-      updateAutoCapBanner();
       renderBoard();
     }
 
