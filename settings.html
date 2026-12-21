@@ -289,6 +289,9 @@
     <div class="row">
       <label class="check"><input type="checkbox" id="autoCosmicFromInspiration"> 영감(Inspiration) 룬 트리 감지 시 우주적 통찰력 자동 체크</label>
     </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="closeOnAram"> 칼바람 나락(ARAM) 감지 시 오버레이 자동 종료</label>
+    </div>
 
     <div class="field-inline">
       <div class="field">
@@ -614,6 +617,7 @@
       $("autoSpells").checked = settings.autoSpells !== false;
       $("autoIonian").checked = settings.autoIonian !== false;
       $("autoCosmicFromInspiration").checked = settings.autoCosmicFromInspiration !== false;
+      $("closeOnAram").checked = settings.closeOnAram !== false;
       $("riotApiKey").value = settings.riotApiKey || "";
       $("riotRegion").value = settings.riotRegion || "kr";
 
@@ -634,6 +638,7 @@
         autoSpells: $("autoSpells").checked,
         autoIonian: $("autoIonian").checked,
         autoCosmicFromInspiration: $("autoCosmicFromInspiration").checked,
+        closeOnAram: $("closeOnAram").checked,
         riotApiKey: $("riotApiKey").value.trim(),
         riotRegion: $("riotRegion").value,
         voiceEnabled: $("voiceEnabled").checked,

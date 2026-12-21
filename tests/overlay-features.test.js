@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { parseLiveGameData, resolveSpellInfo } = require("../lib/live-client");
+const { isAramGameData, parseLiveGameData, resolveSpellInfo } = require("../lib/live-client");
 const { parseVoiceCommands } = require("../lib/voice-parser");
 const { parseCompactGeminiOutput } = require("../lib/voice-stt");
 const { createSettingsStore, sanitizeSettings } = require("../lib/settings");
@@ -315,4 +315,12 @@ test("parseCompactGeminiOutput parses ultra-short spell codes and cancel markers
   assert.equal(multi[1].spellId, "SummonerExhaust");
   assert.equal(multi[2].laneIndex, 2);
   assert.equal(multi[2].action, "cancel");
+});
+
+test("isAramGameData detects Howling Abyss / ARAM variants and ignores Summoner's Rift", () => {
+  assert.equal(isAramGameData({ gameMode: "ARAM", mapName: "Map12", mapNumber: 12 }), true);
+  assert.equal(isAramGameData({ gameMode: "KIWI", mapName: "Map12", mapNumber: 12 }), true);
+  assert.equal(isAramGameData({ gameMode: "CLASSIC", mapName: "Map12" }), true);
+  assert.equal(isAramGameData({ gameMode: "CLASSIC", mapName: "Map11", mapNumber: 11 }), false);
+  assert.equal(isAramGameData({ gameMode: "PRACTICETOOL", mapName: "Map11", mapNumber: 11 }), false);
 });

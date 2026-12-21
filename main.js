@@ -65,6 +65,20 @@ const liveClientMonitor = createLiveClientMonitor({
   getSettings: () => currentSettings,
   onUpdate: state => {
     latestLiveState = state;
+    if (currentSettings.closeOnAram && state?.connected && state?.isAram) {
+      log(`ARAM detected (mode=${state.gameMode}, map=${state.mapName || state.mapNumber}) -> closing overlay`);
+      liveClientMonitor.stop();
+      winHotkeyWatcher.stop();
+      if (settingsWindow && !settingsWindow.isDestroyed()) {
+        settingsWindow.close();
+      }
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.close();
+      } else {
+        app.quit();
+      }
+      return;
+    }
     sendToAllWindows("overlay:live-state", state);
   },
   logger: log
