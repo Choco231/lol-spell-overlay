@@ -1161,8 +1161,7 @@
         //      keep it unchecked by default and update only when confirmed via tooltip screenshot.
         if (!manualOverrides.mods.has(`${rowIndex}:cosmic`)) {
           if (typeof lane.exactCosmic === "boolean") {
-            if (state.mods[rowIndex].cosmic !== lane.exactCosmic) {
-              state.mods[rowIndex].cosmic = lane.exactCosmic;
+            if (setLaneCosmic(rowIndex, lane.exactCosmic)) {
               changed = true;
             }
           } else if (
@@ -1171,9 +1170,7 @@
             && !manualOverrides.cosmicAutoApplied.has(rowIndex)
           ) {
             manualOverrides.cosmicAutoApplied.add(rowIndex);
-            const nextCosmic = Boolean(lane.hasInspiration);
-            if (state.mods[rowIndex].cosmic !== nextCosmic) {
-              state.mods[rowIndex].cosmic = nextCosmic;
+            if (setLaneCosmic(rowIndex, Boolean(lane.hasInspiration))) {
               changed = true;
             }
           }
@@ -1427,6 +1424,59 @@
       return null;
     }
 
+    function setLaneCosmic(laneIndex, nextCosmic) {
+      const mods = state.mods[laneIndex];
+      if (!mods) return false;
+      const nextVal = Boolean(nextCosmic);
+      if (Boolean(mods.cosmic) === nextVal) return false;
+
+      // Collect every active cooling spell affected by this lane's Cosmic Insight
+      // (including TopQuestTeleport at row 1 slot 1 when laneIndex === 0)
+      const affectedSlots = [];
+      const row = state.slots[laneIndex];
+      if (Array.isArray(row)) {
+        row.forEach(slot => {
+          if (slot?.id && slot.id !== TOP_QUEST_TELEPORT_ID && getRemaining(slot) > 0) {
+            const spell = spellById(slot.id);
+            affectedSlots.push({
+              slot,
+              spell,
+              rowIndex: laneIndex,
+              oldFull: adjustedCooldown(spell, laneIndex)
+            });
+          }
+        });
+      }
+      if (laneIndex === 0) {
+        const questSlot = state.slots[1]?.[1];
+        if (questSlot?.id === TOP_QUEST_TELEPORT_ID && getRemaining(questSlot) > 0) {
+          const questSpell = spellById(questSlot.id);
+          affectedSlots.push({
+            slot: questSlot,
+            spell: questSpell,
+            rowIndex: 1,
+            oldFull: adjustedCooldown(questSpell, 1)
+          });
+        }
+      }
+
+      mods.cosmic = nextVal;
+
+      // Retroactively apply exact cooldown difference to all active timers for this lane
+      for (const item of affectedSlots) {
+        const newFull = adjustedCooldown(item.spell, item.rowIndex);
+        const deltaSec = newFull - item.oldFull;
+        if (deltaSec === 0) continue;
+        item.slot.duration = Number(item.slot.duration || 0) + deltaSec;
+        if (getRemaining(item.slot) <= 0) {
+          item.slot.startedAt = 0;
+          item.slot.duration = 0;
+        }
+      }
+
+      return true;
+    }
+
     function applyCosmicUpdates(cosmicUpdates) {
       if (!Array.isArray(cosmicUpdates) || cosmicUpdates.length === 0) return [];
       const labels = [];
@@ -1436,7 +1486,7 @@
         if (manualOverrides.mods.has(`${idx}:cosmic`)) continue;
         const nextVal = Boolean(item.hasCosmic);
         manualOverrides.cosmicAutoApplied.add(idx);
-        state.mods[idx].cosmic = nextVal;
+        setLaneCosmic(idx, nextVal);
         labels.push(`${LANES[idx]} 우통${nextVal ? "O" : "X"}(${item.observedCooldownSec}s)`);
       }
       return labels;
@@ -1700,9 +1750,13 @@
         rowEl.querySelectorAll("[data-lane-mod]").forEach(input => {
           input.addEventListener("change", event => {
             const mod = event.currentTarget.dataset.laneMod;
-            state.mods[rowIndex][mod] = event.currentTarget.checked;
-            if (mod === "ionian" && !event.currentTarget.checked) {
-              state.mods[rowIndex].crimsonLucidity = false;
+            if (mod === "cosmic") {
+              setLaneCosmic(rowIndex, event.currentTarget.checked);
+            } else {
+              state.mods[rowIndex][mod] = event.currentTarget.checked;
+              if (mod === "ionian" && !event.currentTarget.checked) {
+                state.mods[rowIndex].crimsonLucidity = false;
+              }
             }
             if (rowIndex !== 0) state.mods[rowIndex].unleashed = false;
             manualOverrides.mods.add(`${rowIndex}:${mod}`);
