@@ -972,6 +972,8 @@
       preBuffer: [],
       speechChunks: [],
       inSpeech: false,
+      loudFrames: 0,
+      peakRms: 0,
       speechStartedAt: 0,
       lastSpeechAt: 0,
       inFlight: false
@@ -1163,6 +1165,8 @@
         autoVoiceListener.preBuffer = [];
         autoVoiceListener.speechChunks = [];
         autoVoiceListener.inSpeech = false;
+        autoVoiceListener.loudFrames = 0;
+        autoVoiceListener.peakRms = 0;
         autoVoiceListener.speechStartedAt = 0;
         autoVoiceListener.lastSpeechAt = 0;
 
@@ -1176,22 +1180,31 @@
 
           if (!autoVoiceListener.inSpeech) {
             autoVoiceListener.preBuffer.push(input);
-            if (autoVoiceListener.preBuffer.length > 5) autoVoiceListener.preBuffer.shift();
-            if (rms > 0.024) {
-              autoVoiceListener.inSpeech = true;
-              autoVoiceListener.speechStartedAt = now;
-              autoVoiceListener.lastSpeechAt = now;
-              autoVoiceListener.speechChunks = [...autoVoiceListener.preBuffer];
-              autoVoiceListener.preBuffer = [];
+            if (autoVoiceListener.preBuffer.length > 6) autoVoiceListener.preBuffer.shift();
+            if (rms > 0.032) {
+              autoVoiceListener.loudFrames += 1;
+              autoVoiceListener.peakRms = Math.max(autoVoiceListener.peakRms, rms);
+              // Require >= 3 consecutive loud frames (~250ms) to ignore keyboard/mouse clicks
+              if (autoVoiceListener.loudFrames >= 3) {
+                autoVoiceListener.inSpeech = true;
+                autoVoiceListener.speechStartedAt = now - 250;
+                autoVoiceListener.lastSpeechAt = now;
+                autoVoiceListener.speechChunks = [...autoVoiceListener.preBuffer];
+                autoVoiceListener.preBuffer = [];
+              }
+            } else {
+              autoVoiceListener.loudFrames = 0;
+              autoVoiceListener.peakRms = 0;
             }
           } else {
             autoVoiceListener.speechChunks.push(input);
-            if (rms > 0.018) {
+            autoVoiceListener.peakRms = Math.max(autoVoiceListener.peakRms, rms);
+            if (rms > 0.022) {
               autoVoiceListener.lastSpeechAt = now;
             }
             const speechDuration = now - autoVoiceListener.speechStartedAt;
             const silenceDuration = now - autoVoiceListener.lastSpeechAt;
-            if ((speechDuration >= 400 && silenceDuration >= 650) || speechDuration >= 4500) {
+            if ((speechDuration >= 500 && silenceDuration >= 650) || speechDuration >= 4500) {
               flushAutoVoiceSegment();
             }
           }
@@ -1213,11 +1226,14 @@
       const chunks = autoVoiceListener.speechChunks;
       const sampleRate = autoVoiceListener.sampleRate;
       const startedAtMs = autoVoiceListener.speechStartedAt || Date.now();
+      const peakRms = autoVoiceListener.peakRms;
       autoVoiceListener.inSpeech = false;
+      autoVoiceListener.loudFrames = 0;
+      autoVoiceListener.peakRms = 0;
       autoVoiceListener.speechChunks = [];
       autoVoiceListener.speechStartedAt = 0;
 
-      if (autoVoiceListener.inFlight) return;
+      if (autoVoiceListener.inFlight || peakRms < 0.036) return;
       autoVoiceListener.inFlight = true;
 
       const wavBase64 = encodeWavBase64(chunks, sampleRate, 16000);
