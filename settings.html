@@ -331,11 +331,10 @@
 
     <div class="field-inline">
       <div class="field">
-        <label for="voiceProvider">음성 엔진</label>
+        <label for="voiceProvider">사용할 음성 엔진</label>
         <select id="voiceProvider">
-          <option value="gemini">Gemini Flash (추천 · 무료 티어 가능 · 줄임말 최강)</option>
-          <option value="groq">Groq Whisper Turbo (초고속 · 무료 티어)</option>
-          <option value="openai">OpenAI Whisper / Transcribe</option>
+          <option value="gemini">Gemini (Google AI Studio · 무료 티어 가능)</option>
+          <option value="openai">OpenAI (GPT Transcribe + Mini 결합)</option>
         </select>
       </div>
       <div class="field">
@@ -344,11 +343,6 @@
       </div>
     </div>
     <div class="hint" id="voiceHotkeyHint">키보드 단축키뿐 아니라 마우스 옆버튼(Mouse4/Mouse5)·휠 클릭도 바로 지정할 수 있습니다.</div>
-
-    <div class="field">
-      <label for="voiceApiKey">음성 API 키</label>
-      <input type="password" id="voiceApiKey" placeholder="AIza.../AQ... (Gemini) / gsk_... (Groq) / sk-... (OpenAI)">
-    </div>
 
     <div class="field-inline">
       <div class="field">
@@ -359,7 +353,18 @@
         <label class="check" style="padding: 6px 0;"><input type="checkbox" id="voiceBeep"> 시작/완료음</label>
       </div>
     </div>
-    <div class="hint">단축키를 한 번 눌러 녹음을 시작하고, <b>"미드 노플"</b> 또는 <b>"오리 노플"</b>을 말한 뒤 다시 한 번 누르면 즉시 전송·인식됩니다.</div>
+
+    <div class="field">
+      <label for="geminiApiKey">Gemini API 키 (따로 저장 · 엔진 전환 시 유지)</label>
+      <input type="password" id="geminiApiKey" placeholder="AIza... 또는 AQ.... (Google AI Studio)">
+    </div>
+
+    <div class="field">
+      <label for="openaiApiKey">OpenAI API 키 (따로 저장 · 엔진 전환 시 유지)</label>
+      <input type="password" id="openaiApiKey" placeholder="sk-... (OpenAI Platform)">
+    </div>
+
+    <div class="hint">단축키를 한 번 눌러 녹음을 시작하고, <b>"미드 노플"</b> / <b>"미드 탑 노플"</b>을 말한 뒤 다시 한 번 누르면 즉시 전송됩니다. (Gemini · OpenAI 모두 기본값이 2단계 결합 모델입니다.)</div>
 
     <div class="field">
       <label for="voiceTestInput">명령어 파서 즉시 테스트 (API 키 없이 테스트 가능)</label>
@@ -392,22 +397,20 @@
     const $ = id => document.getElementById(id);
     const PROVIDER_MODELS = {
       gemini: [
-        { value: "", label: "2단계 자동 (추천 · transcribe-1 + 4-helium)" },
-        { value: "gemini-transcribe-1", label: "gemini-transcribe-1 (전사 전용 · ~0.5초)" },
-        { value: "gemini-3.5-transcribe", label: "gemini-3.5-transcribe (전사 전용 · ~0.6초)" },
+        { value: "", label: "2단계 결합 (추천 · transcribe-1 + 4-helium)" },
+        { value: "gemini-transcribe-1", label: "gemini-transcribe-1 (전사 단독 · ~0.5초)" },
+        { value: "gemini-3.5-transcribe", label: "gemini-3.5-transcribe (전사 단독 · ~0.6초)" },
         { value: "gemini-4-helium", label: "gemini-4-helium (단독 고정확도 · ~3초)" },
         { value: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite (빠른 범용 · ~1초)" }
       ],
-      groq: [
-        { value: "", label: "whisper-large-v3-turbo (추천 · 초고속 0.4초)" },
-        { value: "whisper-large-v3", label: "whisper-large-v3 (고정확도)" }
-      ],
       openai: [
-        { value: "", label: "gpt-4o-mini-transcribe (추천 · 빠름)" },
-        { value: "gpt-4o-transcribe", label: "gpt-4o-transcribe (고정확도)" },
-        { value: "whisper-1", label: "whisper-1 (클래식)" }
+        { value: "", label: "2단계 결합 (추천 · gpt-transcribe + gpt-4.1-mini)" },
+        { value: "gpt-transcribe", label: "gpt-transcribe (전사 단독 · ~0.6초)" },
+        { value: "gpt-4o-mini-transcribe", label: "gpt-4o-mini-transcribe (전사 단독 · ~0.5초)" },
+        { value: "gpt-4o-transcribe", label: "gpt-4o-transcribe (고품질 전사 · ~0.8초)" }
       ]
     };
+    let savedProviderModels = { gemini: "", openai: "" };
     let currentVoiceHotkey = "F8";
     let capturingVoiceHotkey = false;
 
@@ -539,7 +542,11 @@
       window.overlayAPI.onSettingsUpdated(applySettingsToForm);
 
       $("voiceProvider").addEventListener("change", () => {
-        populateModelSelect($("voiceProvider").value, "");
+        const nextProvider = $("voiceProvider").value;
+        populateModelSelect(nextProvider, savedProviderModels[nextProvider] || "");
+      });
+      $("voiceModel").addEventListener("change", () => {
+        savedProviderModels[$("voiceProvider").value] = $("voiceModel").value;
       });
       $("voiceHotkeyBtn").addEventListener("click", () => startHotkeyCapture());
 
@@ -622,17 +629,26 @@
       $("riotRegion").value = settings.riotRegion || "kr";
 
       $("voiceEnabled").checked = Boolean(settings.voiceEnabled);
-      const provider = settings.voiceProvider || "gemini";
+      const provider = settings.voiceProvider === "openai" ? "openai" : "gemini";
       $("voiceProvider").value = provider;
       currentVoiceHotkey = settings.voiceHotkey || "F8";
-      $("voiceApiKey").value = settings.voiceApiKey || "";
-      populateModelSelect(provider, settings.voiceModel || "");
+      $("geminiApiKey").value = settings.geminiApiKey || (provider === "gemini" ? settings.voiceApiKey || "" : "");
+      $("openaiApiKey").value = settings.openaiApiKey || (provider === "openai" ? settings.voiceApiKey || "" : "");
+      savedProviderModels = {
+        gemini: settings.geminiModel || "",
+        openai: settings.openaiModel || ""
+      };
+      populateModelSelect(provider, savedProviderModels[provider] || "");
       $("voiceBeep").checked = settings.voiceBeep !== false;
       updateHotkeyButtons();
     }
 
     async function saveForm() {
       stopHotkeyCapture();
+      const provider = $("voiceProvider").value;
+      savedProviderModels[provider] = $("voiceModel").value;
+      const geminiApiKey = $("geminiApiKey").value.trim();
+      const openaiApiKey = $("openaiApiKey").value.trim();
       const payload = {
         liveClientEnabled: $("liveClientEnabled").checked,
         autoSpells: $("autoSpells").checked,
@@ -642,10 +658,14 @@
         riotApiKey: $("riotApiKey").value.trim(),
         riotRegion: $("riotRegion").value,
         voiceEnabled: $("voiceEnabled").checked,
-        voiceProvider: $("voiceProvider").value,
+        voiceProvider: provider,
         voiceHotkey: currentVoiceHotkey || "F8",
-        voiceApiKey: $("voiceApiKey").value.trim(),
-        voiceModel: $("voiceModel").value.trim(),
+        geminiApiKey,
+        openaiApiKey,
+        geminiModel: savedProviderModels.gemini || "",
+        openaiModel: savedProviderModels.openai || "",
+        voiceApiKey: provider === "openai" ? openaiApiKey : geminiApiKey,
+        voiceModel: savedProviderModels[provider] || "",
         voiceBeep: $("voiceBeep").checked
       };
 

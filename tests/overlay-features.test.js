@@ -253,23 +253,37 @@ test("parseVoiceCommands handles lanes, champion nicknames, disambiguation, mult
   assert.deepEqual(sc3.map(c => `${c.lane}:${c.spellId}`), ["MID:SummonerFlash", "JUG:SummonerFlash"]);
 });
 
-test("settingsStore saves and reloads sanitized settings safely", () => {
+test("settingsStore saves and reloads sanitized settings safely including multi-provider API keys", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lol-overlay-test-"));
   try {
     const store = createSettingsStore(tmpDir);
     const saved = store.save({
       riotRegion: "INVALID",
-      voiceProvider: "groq",
+      voiceProvider: "openai",
+      geminiApiKey: "test-gem-key",
+      openaiApiKey: "test-oai-key",
+      geminiModel: "gemini-4-helium",
+      openaiModel: "",
       voiceEnabled: true,
       voiceMaxDurationMs: 99999
     });
     assert.equal(saved.riotRegion, "kr");
-    assert.equal(saved.voiceProvider, "groq");
+    assert.equal(saved.voiceProvider, "openai");
+    assert.equal(saved.geminiApiKey, "test-gem-key");
+    assert.equal(saved.openaiApiKey, "test-oai-key");
+    assert.equal(saved.geminiModel, "gemini-4-helium");
     assert.equal(saved.voiceEnabled, true);
     assert.equal(saved.voiceMaxDurationMs, 15000);
 
+    // Legacy single voiceApiKey migrates to matching provider slot
+    const migrated = sanitizeSettings({ voiceProvider: "gemini", voiceApiKey: "legacy-key" });
+    assert.equal(migrated.geminiApiKey, "legacy-key");
+    assert.equal(migrated.openaiApiKey, "");
+
     const reloaded = store.load();
-    assert.equal(reloaded.voiceProvider, "groq");
+    assert.equal(reloaded.voiceProvider, "openai");
+    assert.equal(reloaded.geminiApiKey, "test-gem-key");
+    assert.equal(reloaded.openaiApiKey, "test-oai-key");
     assert.equal(sanitizeSettings({}).voiceHotkey, "F8");
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
