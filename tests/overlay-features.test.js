@@ -10,7 +10,7 @@ const { parseCompactGeminiOutput } = require("../lib/voice-stt");
 const { createSettingsStore, sanitizeSettings } = require("../lib/settings");
 const { parseNativeHotkey, isNativeHotkey } = require("../lib/win-hotkey");
 const { resolveTriggerEntries, buildMultiComboWatcherScript } = require("../lib/win-key-watcher");
-const { parseVisionSpellOutput } = require("../lib/vision-analyzer");
+const { buildVisionPrompt, parseVisionSpellOutput } = require("../lib/vision-analyzer");
 const { createAutoCaptureDeduplicator } = require("../lib/auto-capture-manager");
 
 test("resolveSpellInfo handles standard, Korean, and upgraded spells", () => {
@@ -355,8 +355,8 @@ test("parseVisionSpellOutput extracts lane, spell, and optional @MM:SS chat time
 
   assert.equal(parseVisionSpellOutput("-", { slots }).length, 0);
 
-  const parsed = parseVisionSpellOutput("2F@11:30, 4E@11:32, 0T", { slots });
-  assert.equal(parsed.length, 3);
+  const parsed = parseVisionSpellOutput("2F@11:30, 4E@11:32, 0T, 0Q@00:34", { slots });
+  assert.equal(parsed.length, 4);
   assert.equal(parsed[0].lane, "MID");
   assert.equal(parsed[0].spellId, "SummonerFlash");
   assert.equal(parsed[0].chatTimestampSec, 690);
@@ -364,8 +364,41 @@ test("parseVisionSpellOutput extracts lane, spell, and optional @MM:SS chat time
   assert.equal(parsed[1].spellId, "SummonerExhaust");
   assert.equal(parsed[1].chatTimestampSec, 692);
   assert.equal(parsed[2].rowIndex, 1);
-  assert.equal(parsed[2].slotIndex, 1); // TopQuestTeleport
+  assert.equal(parsed[2].slotIndex, 1); // TopQuestTeleport via 0T fallback
   assert.equal(parsed[2].chatTimestampSec, null);
+  assert.equal(parsed[3].lane, "TOP");
+  assert.equal(parsed[3].spellId, "TopQuestTeleport");
+  assert.equal(parsed[3].rowIndex, 1);
+  assert.equal(parsed[3].slotIndex, 1); // TopQuestTeleport via explicit 0Q
+  assert.equal(parsed[3].chatTimestampSec, 34);
+
+  // Prompt must place Q on TOP (without TP) and NOT expose TopQuestTeleport as T on JUG
+  const prompt = buildVisionPrompt({
+    lanes: [
+      { laneIndex: 0, championName: "문도 박사", spells: ["SummonerFlash", "SummonerHaste"] },
+      { laneIndex: 1, championName: "리 신", spells: ["SummonerFlash", "TopQuestTeleport"] },
+      { laneIndex: 2, championName: "오리아나", spells: ["SummonerFlash", "SummonerTeleport"] },
+      { laneIndex: 3, championName: "진", spells: ["SummonerFlash", "SummonerHeal"] },
+      { laneIndex: 4, championName: "노틸러스", spells: ["SummonerFlash", "SummonerExhaust"] }
+    ],
+    allies: [{ championName: "녹턴" }],
+    gameTimeSeconds: 40
+  });
+  assert.match(prompt, /0:문도 박사\(FGQ\)/);
+  assert.match(prompt, /1:리 신\(F\)/);
+
+  // Voice "퀘텔" (even without lane name) and "문도 퀘스트텔" map to row 1 slot 1 (TopQuestTeleport)
+  const q1 = parseVoiceCommands("퀘텔", { lanes: [{ laneIndex: 0, championName: "문도 박사", championKey: "DrMundo" }], slots });
+  assert.equal(q1.length, 1);
+  assert.equal(q1[0].spellId, "TopQuestTeleport");
+  assert.equal(q1[0].rowIndex, 1);
+  assert.equal(q1[0].slotIndex, 1);
+
+  const q2 = parseVoiceCommands("문도 퀘스트텔", { lanes: [{ laneIndex: 0, championName: "문도 박사", championKey: "DrMundo" }], slots });
+  assert.equal(q2.length, 1);
+  assert.equal(q2[0].spellId, "TopQuestTeleport");
+  assert.equal(q2[0].rowIndex, 1);
+  assert.equal(q2[0].slotIndex, 1);
 });
 
 test("autoCaptureDeduplicator prevents duplicate re-triggers, ignores stale lines, and backdates timestamps", () => {

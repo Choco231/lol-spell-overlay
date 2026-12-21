@@ -1607,8 +1607,17 @@
 
     function resolveVoiceSlot(cmd) {
       const laneIndex = Number(cmd?.laneIndex);
-      if (!Number.isInteger(laneIndex) || laneIndex < 0 || laneIndex > 4) return null;
       const spellId = cmd?.spellId;
+
+      // Top Quest Teleport always lives at JUG row slot 1 (next to JUG's 1 spell)
+      if (spellId === TOP_QUEST_TELEPORT_ID) {
+        if (state.slots[1]?.[1]?.id === TOP_QUEST_TELEPORT_ID) {
+          return { rowIndex: 1, slotIndex: 1 };
+        }
+        return null;
+      }
+
+      if (!Number.isInteger(laneIndex) || laneIndex < 0 || laneIndex > 4) return null;
       const row = state.slots[laneIndex];
       if (!Array.isArray(row)) return null;
 
@@ -1616,7 +1625,7 @@
       if (directSlot >= 0) return { rowIndex: laneIndex, slotIndex: directSlot };
 
       if (laneIndex === 0 && spellId === "SummonerTeleport") {
-        if (state.slots[1]?.[1]?.id === "TopQuestTeleport") {
+        if (state.slots[1]?.[1]?.id === TOP_QUEST_TELEPORT_ID) {
           return { rowIndex: 1, slotIndex: 1 };
         }
       }
@@ -1645,14 +1654,18 @@
         const slot = state.slots[rowIndex][slotIndex];
         const spell = spellById(slot.id);
 
+        const displayLabel = spell.id === TOP_QUEST_TELEPORT_ID
+          ? spell.name
+          : `${LANES[cmd.laneIndex]} ${spell.name}`;
+
         if (cmd.action === "cancel") {
           slot.startedAt = 0;
           slot.duration = 0;
-          appliedLabels.push(`${LANES[cmd.laneIndex]} ${spell.name} 취소`);
+          appliedLabels.push(`${displayLabel} 취소`);
         } else {
           slot.duration = adjustedCooldown(spell, rowIndex);
           slot.startedAt = computeBackdatedStart(cmd.startedAtMs ?? meta?.startedAtMs);
-          appliedLabels.push(`${LANES[cmd.laneIndex]} ${spell.name}`);
+          appliedLabels.push(displayLabel);
         }
         changed = true;
       }
