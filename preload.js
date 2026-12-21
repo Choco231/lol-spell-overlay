@@ -22,10 +22,14 @@ contextBridge.exposeInMainWorld("overlayAPI", {
   getLiveState: () => ipcRenderer.invoke("overlay:get-live-state"),
   recognizeVoice: payload => ipcRenderer.invoke("overlay:recognize-voice", payload),
   testVoiceText: payload => ipcRenderer.invoke("overlay:test-voice-text", payload),
+  captureRoiPreview: roi => ipcRenderer.invoke("overlay:capture-roi-preview", roi),
+  testVisionCapture: roi => ipcRenderer.invoke("overlay:test-vision-capture", roi),
   setHotkeyCapture: active => ipcRenderer.send("overlay:set-hotkey-capture", Boolean(active)),
 
   onLiveState: cb => onChannel("overlay:live-state", cb),
   onSettingsUpdated: cb => onChannel("overlay:settings-updated", cb),
   onVoiceTrigger: cb => onChannel("overlay:voice-trigger", cb),
-  onApplyVoiceCommands: cb => onChannel("overlay:apply-voice-commands", cb)
+  onApplyVoiceCommands: cb => onChannel("overlay:apply-voice-commands", cb),
+  onAutoCaptureStatus: cb => onChannel("overlay:auto-capture-status", cb),
+  onAutoCaptureCommands: cb => onChannel("overlay:auto-capture-commands", cb)
 });

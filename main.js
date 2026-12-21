@@ -6,6 +6,10 @@ const { createLiveClientMonitor } = require("./lib/live-client");
 const { parseVoiceCommands } = require("./lib/voice-parser");
 const { recognizeVoiceAudio } = require("./lib/voice-stt");
 const { isNativeHotkey, createWinHotkeyWatcher } = require("./lib/win-hotkey");
+const { createMultiKeyTriggerWatcher } = require("./lib/win-key-watcher");
+const { createScreenCaptureWorker } = require("./lib/screen-capture");
+const { createAutoCaptureManager } = require("./lib/auto-capture-manager");
+const { analyzeChatScreenshot } = require("./lib/vision-analyzer");
 
 let mainWindow;
 let settingsWindow = null;
@@ -61,6 +65,44 @@ const winHotkeyWatcher = createWinHotkeyWatcher({
   logger: log
 });
 
+const screenCaptureWorker = createScreenCaptureWorker({ logger: log });
+
+const autoCaptureManager = createAutoCaptureManager({
+  getSettings: () => currentSettings,
+  getLiveState: () => latestLiveState,
+  captureWorker: screenCaptureWorker,
+  onStatusChange: status => {
+    sendToAllWindows("overlay:auto-capture-status", status);
+  },
+  onCommandsDetected: payload => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("overlay:auto-capture-commands", payload);
+    }
+  },
+  logger: log
+});
+
+const multiKeyTriggerWatcher = createMultiKeyTriggerWatcher({
+  onTrigger: keyName => {
+    if (hotkeyCaptureActive) return;
+    autoCaptureManager.trigger(keyName);
+  },
+  logger: log
+});
+
+function syncAutoCaptureWatchers() {
+  if (currentSettings.autoCaptureEnabled && Array.isArray(currentSettings.autoCaptureTriggerKeys) && currentSettings.autoCaptureTriggerKeys.length > 0) {
+    multiKeyTriggerWatcher.start(currentSettings.autoCaptureTriggerKeys);
+  } else {
+    multiKeyTriggerWatcher.stop();
+  }
+  if (!currentSettings.autoCaptureEnabled) {
+    autoCaptureManager.stopAll();
+  } else {
+    autoCaptureManager.syncBackgroundPolling();
+  }
+}
+
 const liveClientMonitor = createLiveClientMonitor({
   getSettings: () => currentSettings,
   onUpdate: state => {
@@ -69,6 +111,9 @@ const liveClientMonitor = createLiveClientMonitor({
       log(`ARAM detected (mode=${state.gameMode}, map=${state.mapName || state.mapNumber}) -> closing overlay`);
       liveClientMonitor.stop();
       winHotkeyWatcher.stop();
+      multiKeyTriggerWatcher.stop();
+      autoCaptureManager.stopAll();
+      screenCaptureWorker.stop();
       if (settingsWindow && !settingsWindow.isDestroyed()) {
         settingsWindow.close();
       }
@@ -78,6 +123,11 @@ const liveClientMonitor = createLiveClientMonitor({
         app.quit();
       }
       return;
+    }
+    if (!state?.connected) {
+      autoCaptureManager.onDisconnect();
+    } else if (state?.isNewGame) {
+      autoCaptureManager.onNewGame();
     }
     sendToAllWindows("overlay:live-state", state);
   },
@@ -402,6 +452,7 @@ app.whenReady().then(() => {
   });
 
   registerDynamicHotkeys();
+  syncAutoCaptureWatchers();
   liveClientMonitor.start();
 
   app.on("activate", () => {
@@ -412,6 +463,9 @@ app.whenReady().then(() => {
 app.on("will-quit", () => {
   liveClientMonitor.stop();
   winHotkeyWatcher.stop();
+  multiKeyTriggerWatcher.stop();
+  autoCaptureManager.stopAll();
+  screenCaptureWorker.stop();
   stopWindowDrag();
   stopMousePassthroughTimer();
   flushWindowPosition();
@@ -493,6 +547,7 @@ ipcMain.handle("overlay:save-settings", (_event, partial) => {
   const prevRiotRegion = currentSettings.riotRegion;
   currentSettings = settingsStore.save(partial);
   registerDynamicHotkeys();
+  syncAutoCaptureWatchers();
 
   if (prevRiotKey !== currentSettings.riotApiKey || prevRiotRegion !== currentSettings.riotRegion) {
     liveClientMonitor.resetRiotLookup();
@@ -519,11 +574,67 @@ ipcMain.handle("overlay:recognize-voice", async (_event, payload) => {
       lanes: payload?.lanes || latestLiveState?.lanes || [],
       slots: payload?.slots || null
     });
-    log(`voice recognized (${result.provider}): "${result.transcript}" -> ${result.commands.length} cmd(s)`);
-    return { ok: true, ...result };
+    let commands = result.commands || [];
+    if (payload?.fromAutoWindow) {
+      commands = autoCaptureManager.filterVoiceCommands(commands);
+    } else if (commands.length > 0) {
+      autoCaptureManager.markApplied(commands);
+    }
+    log(`voice recognized (${result.provider}, auto=${Boolean(payload?.fromAutoWindow)}): "${result.transcript}" -> ${commands.length} cmd(s)`);
+    return { ok: true, ...result, commands };
   } catch (error) {
     log(`voice recognition failed: ${error.stack || error}`);
     return { ok: false, error: String(error.message || error), transcript: "", commands: [] };
+  }
+});
+
+ipcMain.handle("overlay:capture-roi-preview", async (_event, roi) => {
+  try {
+    const frame = await screenCaptureWorker.captureRoi(roi || currentSettings.autoCaptureRoi, {
+      force: true,
+      diffThreshold: 0
+    });
+    return {
+      ok: true,
+      jpegBase64: frame.jpegBase64,
+      width: frame.width,
+      height: frame.height
+    };
+  } catch (error) {
+    log(`roi preview capture failed: ${error.message || error}`);
+    return { ok: false, error: String(error.message || error) };
+  }
+});
+
+ipcMain.handle("overlay:test-vision-capture", async (_event, roi) => {
+  try {
+    const frame = await screenCaptureWorker.captureRoi(roi || currentSettings.autoCaptureRoi, {
+      force: true,
+      diffThreshold: 0
+    });
+    const elapsed = latestLiveState?.connected
+      ? Math.max(0, (Date.now() - Number(latestLiveState.fetchedAt || Date.now())) / 1000)
+      : 0;
+    const gameTimeSeconds = latestLiveState?.connected ? Number(latestLiveState.gameTime || 0) + elapsed : 0;
+    const analysis = await analyzeChatScreenshot({
+      jpegBase64: frame.jpegBase64,
+      settings: currentSettings,
+      lanes: latestLiveState?.lanes || [],
+      allies: latestLiveState?.allies || [],
+      gameTimeSeconds
+    });
+    return {
+      ok: true,
+      jpegBase64: frame.jpegBase64,
+      width: frame.width,
+      height: frame.height,
+      model: analysis.model,
+      rawText: analysis.rawText,
+      events: analysis.events
+    };
+  } catch (error) {
+    log(`vision test failed: ${error.message || error}`);
+    return { ok: false, error: String(error.message || error) };
   }
 });
 

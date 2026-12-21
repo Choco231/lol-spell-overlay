@@ -345,6 +345,12 @@
       box-shadow: 0 0 6px rgba(56, 224, 123, .85);
     }
 
+    .live-dot.watching {
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(76, 201, 240, .95);
+      animation: micPulse 1.1s infinite ease-in-out;
+    }
+
     .opacity-control input {
       width: 44px;
       height: 14px;
@@ -904,7 +910,31 @@
       voiceEnabled: false,
       voiceMaxDurationMs: 3500,
       voiceSilenceMs: 450,
-      voiceBeep: true
+      voiceBeep: true,
+      autoCaptureEnabled: true,
+      autoCaptureVoiceEnabled: true
+    };
+
+    const autoCaptureState = {
+      active: false,
+      endsAt: 0,
+      triggerKey: "",
+      voiceEnabled: false
+    };
+
+    const autoVoiceListener = {
+      running: false,
+      stream: null,
+      audioCtx: null,
+      source: null,
+      processor: null,
+      sampleRate: 48000,
+      preBuffer: [],
+      speechChunks: [],
+      inSpeech: false,
+      speechStartedAt: 0,
+      lastSpeechAt: 0,
+      inFlight: false
     };
 
     const liveState = {
@@ -973,6 +1003,14 @@
       window.overlayAPI.onApplyVoiceCommands(payload => {
         applyVoiceCommands(payload?.commands || [], payload?.transcript || "");
       });
+      window.overlayAPI.onAutoCaptureStatus(status => {
+        handleAutoCaptureStatus(status);
+      });
+      window.overlayAPI.onAutoCaptureCommands(payload => {
+        applyVoiceCommands(payload?.commands || [], payload?.transcript || "", {
+          source: payload?.source || "vision"
+        });
+      });
     }
 
     function applyAppSettings(next) {
@@ -1004,15 +1042,157 @@
 
     function updateLiveIndicator() {
       if (!liveDot) return;
-      liveDot.classList.toggle("connected", liveState.connected);
+      liveDot.classList.toggle("connected", liveState.connected && !autoCaptureState.active);
+      liveDot.classList.toggle("watching", liveState.connected && autoCaptureState.active);
       if (liveState.connected) {
         const gt = currentGameTimeSeconds() || 0;
         const m = Math.floor(gt / 60);
         const s = Math.floor(gt % 60);
-        liveDot.title = `Live API 연결됨 · ${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        const autoNote = autoCaptureState.active
+          ? ` · 자동감지 중(${autoCaptureState.triggerKey || "AUTO"})`
+          : "";
+        liveDot.title = `Live API 연결됨 · ${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}${autoNote}`;
       } else {
         liveDot.title = appSettings.liveClientEnabled ? "롤 인게임 대기 중" : "Live API 꺼짐";
       }
+    }
+
+    function handleAutoCaptureStatus(status) {
+      autoCaptureState.active = Boolean(status?.active);
+      autoCaptureState.endsAt = Number(status?.endsAt || 0);
+      autoCaptureState.triggerKey = String(status?.triggerKey || "");
+      autoCaptureState.voiceEnabled = Boolean(status?.voiceEnabled);
+      updateLiveIndicator();
+
+      if (autoCaptureState.active && autoCaptureState.voiceEnabled && !voiceRecorder.listening && !voiceRecorder.starting) {
+        startAutoVoiceWindow();
+      } else if (!autoCaptureState.active) {
+        stopAutoVoiceWindow(true);
+      }
+    }
+
+    async function startAutoVoiceWindow() {
+      if (autoVoiceListener.running) return;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        });
+        // If window already ended while waiting for mic, close immediately
+        if (!autoCaptureState.active || voiceRecorder.listening) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioCtx();
+        const source = audioCtx.createMediaStreamSource(stream);
+        const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+
+        autoVoiceListener.running = true;
+        autoVoiceListener.stream = stream;
+        autoVoiceListener.audioCtx = audioCtx;
+        autoVoiceListener.source = source;
+        autoVoiceListener.processor = processor;
+        autoVoiceListener.sampleRate = audioCtx.sampleRate || 48000;
+        autoVoiceListener.preBuffer = [];
+        autoVoiceListener.speechChunks = [];
+        autoVoiceListener.inSpeech = false;
+        autoVoiceListener.speechStartedAt = 0;
+        autoVoiceListener.lastSpeechAt = 0;
+
+        processor.onaudioprocess = event => {
+          if (!autoVoiceListener.running || voiceRecorder.listening) return;
+          const input = new Float32Array(event.inputBuffer.getChannelData(0));
+          let sumSq = 0;
+          for (let i = 0; i < input.length; i++) sumSq += input[i] * input[i];
+          const rms = Math.sqrt(sumSq / input.length);
+          const now = Date.now();
+
+          if (!autoVoiceListener.inSpeech) {
+            autoVoiceListener.preBuffer.push(input);
+            if (autoVoiceListener.preBuffer.length > 5) autoVoiceListener.preBuffer.shift();
+            if (rms > 0.024) {
+              autoVoiceListener.inSpeech = true;
+              autoVoiceListener.speechStartedAt = now;
+              autoVoiceListener.lastSpeechAt = now;
+              autoVoiceListener.speechChunks = [...autoVoiceListener.preBuffer];
+              autoVoiceListener.preBuffer = [];
+            }
+          } else {
+            autoVoiceListener.speechChunks.push(input);
+            if (rms > 0.018) {
+              autoVoiceListener.lastSpeechAt = now;
+            }
+            const speechDuration = now - autoVoiceListener.speechStartedAt;
+            const silenceDuration = now - autoVoiceListener.lastSpeechAt;
+            if ((speechDuration >= 400 && silenceDuration >= 650) || speechDuration >= 4500) {
+              flushAutoVoiceSegment();
+            }
+          }
+        };
+
+        source.connect(processor);
+        processor.connect(audioCtx.destination);
+      } catch {
+        stopAutoVoiceWindow(false);
+      }
+    }
+
+    function flushAutoVoiceSegment() {
+      if (!autoVoiceListener.inSpeech || autoVoiceListener.speechChunks.length === 0) {
+        autoVoiceListener.inSpeech = false;
+        autoVoiceListener.speechChunks = [];
+        return;
+      }
+      const chunks = autoVoiceListener.speechChunks;
+      const sampleRate = autoVoiceListener.sampleRate;
+      const startedAtMs = autoVoiceListener.speechStartedAt || Date.now();
+      autoVoiceListener.inSpeech = false;
+      autoVoiceListener.speechChunks = [];
+      autoVoiceListener.speechStartedAt = 0;
+
+      if (autoVoiceListener.inFlight) return;
+      autoVoiceListener.inFlight = true;
+
+      const wavBase64 = encodeWavBase64(chunks, sampleRate, 16000);
+      window.overlayAPI.recognizeVoice({
+        wavBase64,
+        lanes: liveState.lanes,
+        slots: state.slots,
+        fromAutoWindow: true
+      }).then(result => {
+        if (result?.ok && Array.isArray(result.commands) && result.commands.length > 0) {
+          applyVoiceCommands(result.commands, result.transcript || "", {
+            startedAtMs,
+            source: "auto-voice"
+          });
+        }
+      }).catch(() => {}).finally(() => {
+        autoVoiceListener.inFlight = false;
+      });
+    }
+
+    function stopAutoVoiceWindow(shouldFlush = false) {
+      if (shouldFlush && autoVoiceListener.inSpeech) {
+        flushAutoVoiceSegment();
+      }
+      autoVoiceListener.running = false;
+      autoVoiceListener.inSpeech = false;
+      autoVoiceListener.preBuffer = [];
+      autoVoiceListener.speechChunks = [];
+      try { autoVoiceListener.processor?.disconnect(); } catch {}
+      try { autoVoiceListener.source?.disconnect(); } catch {}
+      try { autoVoiceListener.stream?.getTracks().forEach(t => t.stop()); } catch {}
+      try { autoVoiceListener.audioCtx?.close(); } catch {}
+      autoVoiceListener.processor = null;
+      autoVoiceListener.source = null;
+      autoVoiceListener.stream = null;
+      autoVoiceListener.audioCtx = null;
     }
 
     function applyLiveState(next) {
@@ -1171,6 +1351,7 @@
     }
 
     async function startVoiceCapture(pressedAt = Date.now()) {
+      stopAutoVoiceWindow(false);
       voiceRecorder.starting = true;
       voiceRecorder.buttonPressedAt = pressedAt;
       try {
@@ -1370,14 +1551,15 @@
       const appliedLabels = [];
       let changed = false;
       const now = Date.now();
-      const rawStartedAt = Number(meta?.startedAtMs || 0);
-      // Round the elapsed deduction UP to 5-second increments (e.g. 2.1s -> 5s, 7.3s -> 10s)
-      let effectiveStartedAt = now;
-      if (rawStartedAt > 0 && rawStartedAt < now) {
-        const elapsedSec = (now - rawStartedAt) / 1000;
-        const roundedDeductSec = Math.ceil(elapsedSec / 5) * 5;
-        effectiveStartedAt = now - roundedDeductSec * 1000;
-      }
+      const computeBackdatedStart = rawMs => {
+        const ts = Number(rawMs || 0);
+        if (ts > 0 && ts < now) {
+          const elapsedSec = (now - ts) / 1000;
+          const roundedDeductSec = Math.ceil(elapsedSec / 5) * 5;
+          return now - roundedDeductSec * 1000;
+        }
+        return now;
+      };
 
       for (const cmd of commands) {
         const target = resolveVoiceSlot(cmd);
@@ -1392,23 +1574,28 @@
           appliedLabels.push(`${LANES[cmd.laneIndex]} ${spell.name} 취소`);
         } else {
           slot.duration = adjustedCooldown(spell, rowIndex);
-          slot.startedAt = effectiveStartedAt;
+          slot.startedAt = computeBackdatedStart(cmd.startedAtMs ?? meta?.startedAtMs);
           appliedLabels.push(`${LANES[cmd.laneIndex]} ${spell.name}`);
         }
         changed = true;
       }
 
       if (!changed) {
-        showToast(`해당 스펠 없음 (${transcript || ""})`, true, 2400);
+        if (!meta?.source || meta.source === "manual") {
+          showToast(`해당 스펠 없음 (${transcript || ""})`, true, 2400);
+        }
         return;
       }
 
-      playVoiceTone(1175, 95);
+      if (meta?.source !== "vision") {
+        playVoiceTone(1175, 95);
+      }
       saveState();
       renderBoard();
       publishSharedState();
+      const prefix = meta?.source === "vision" ? "👁 " : meta?.source === "auto-voice" ? "🎙 " : "✓ ";
       const speedTag = Number.isFinite(meta?.latencyMs) ? ` (${(meta.latencyMs / 1000).toFixed(1)}s)` : "";
-      showToast(`✓ ${appliedLabels.join(", ")}${speedTag}`, false, 2400);
+      showToast(`${prefix}${appliedLabels.join(", ")}${speedTag}`, false, 2400);
     }
 
     async function initSync() {

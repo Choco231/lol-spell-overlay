@@ -9,6 +9,9 @@ const { parseVoiceCommands } = require("../lib/voice-parser");
 const { parseCompactGeminiOutput } = require("../lib/voice-stt");
 const { createSettingsStore, sanitizeSettings } = require("../lib/settings");
 const { parseNativeHotkey, isNativeHotkey } = require("../lib/win-hotkey");
+const { resolveTriggerEntries } = require("../lib/win-key-watcher");
+const { parseVisionSpellOutput } = require("../lib/vision-analyzer");
+const { createAutoCaptureDeduplicator } = require("../lib/auto-capture-manager");
 
 test("resolveSpellInfo handles standard, Korean, and upgraded spells", () => {
   assert.deepEqual(
@@ -339,4 +342,64 @@ test("isAramGameData detects Howling Abyss / ARAM variants and ignores Summoner'
   assert.equal(isAramGameData({ gameMode: "CLASSIC", mapName: "Map12" }), true);
   assert.equal(isAramGameData({ gameMode: "CLASSIC", mapName: "Map11", mapNumber: 11 }), false);
   assert.equal(isAramGameData({ gameMode: "PRACTICETOOL", mapName: "Map11", mapNumber: 11 }), false);
+});
+
+test("parseVisionSpellOutput extracts lane, spell, and optional @MM:SS chat timestamps", () => {
+  const slots = [
+    [{ id: "SummonerFlash" }, { id: "SummonerDot" }],
+    [{ id: "SummonerFlash" }, { id: "TopQuestTeleport" }],
+    [{ id: "SummonerFlash" }, { id: "SummonerTeleport" }],
+    [{ id: "SummonerFlash" }, { id: "SummonerBoost" }],
+    [{ id: "SummonerFlash" }, { id: "SummonerExhaust" }]
+  ];
+
+  assert.equal(parseVisionSpellOutput("-", { slots }).length, 0);
+
+  const parsed = parseVisionSpellOutput("2F@11:30, 4E@11:32, 0T", { slots });
+  assert.equal(parsed.length, 3);
+  assert.equal(parsed[0].lane, "MID");
+  assert.equal(parsed[0].spellId, "SummonerFlash");
+  assert.equal(parsed[0].chatTimestampSec, 690);
+  assert.equal(parsed[1].lane, "SUP");
+  assert.equal(parsed[1].spellId, "SummonerExhaust");
+  assert.equal(parsed[1].chatTimestampSec, 692);
+  assert.equal(parsed[2].rowIndex, 1);
+  assert.equal(parsed[2].slotIndex, 1); // TopQuestTeleport
+  assert.equal(parsed[2].chatTimestampSec, null);
+});
+
+test("autoCaptureDeduplicator prevents duplicate re-triggers, ignores stale lines, and backdates timestamps", () => {
+  const dedup = createAutoCaptureDeduplicator({ rollingWindowMs: 45000 });
+  const now = 2_000_000;
+
+  // Game time 11:40 (700s); chat says 11:30 (690s) -> 10s elapsed
+  const batch1 = dedup.filterNewEvents(
+    [
+      { laneIndex: 2, spellId: "SummonerFlash", action: "start", chatTimestampSec: 690 },
+      { laneIndex: 0, spellId: "SummonerFlash", action: "start", chatTimestampSec: 500 } // 200s old -> stale!
+    ],
+    { nowMs: now, currentGameTimeSec: 700 }
+  );
+  assert.equal(batch1.length, 1);
+  assert.equal(batch1[0].laneIndex, 2);
+  assert.equal(batch1[0].startedAtMs, now - 10_000);
+
+  // Same chat line seen again 3s later -> ignored
+  const batch2 = dedup.filterNewEvents(
+    [{ laneIndex: 2, spellId: "SummonerFlash", action: "start", chatTimestampSec: 690 }],
+    { nowMs: now + 3000, currentGameTimeSec: 703 }
+  );
+  assert.equal(batch2.length, 0);
+
+  // Voice says MID Flash 5s later without timestamp -> deduplicated by rolling window
+  const batch3 = dedup.filterNewEvents(
+    [{ laneIndex: 2, spellId: "SummonerFlash", action: "start", chatTimestampSec: null }],
+    { nowMs: now + 5000, currentGameTimeSec: 705 }
+  );
+  assert.equal(batch3.length, 0);
+});
+
+test("win-key-watcher resolves valid non-blocking trigger keys", () => {
+  const entries = resolveTriggerEntries(["Tab", "Enter", "G", "Tab", "INVALID", "Mouse4"]);
+  assert.deepEqual(entries.map(e => e.name), ["Tab", "Enter", "G", "Mouse4"]);
 });
