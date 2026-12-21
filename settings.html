@@ -206,23 +206,85 @@
       margin-top: 4px;
     }
 
-    .trigger-chip {
+    .trigger-pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 5px 9px;
-      border-radius: 7px;
-      border: 1px solid var(--line);
-      background: #161e2e;
+      gap: 6px;
+      padding: 5px 8px 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(76, 201, 240, 0.35);
+      background: rgba(76, 201, 240, 0.1);
+      color: #dff4ff;
       font-size: 11.5px;
       font-weight: 600;
-      cursor: pointer;
-      user-select: none;
     }
 
-    .trigger-chip input {
-      accent-color: var(--accent);
-      margin: 0;
+    .trigger-pill button {
+      height: 18px;
+      width: 18px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      font-size: 11px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .trigger-pill button:hover {
+      background: rgba(255, 93, 115, 0.45);
+      color: #fff;
+    }
+
+    .combo-recorder {
+      margin-top: 8px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px dashed var(--line);
+      background: rgba(255, 255, 255, 0.03);
+      display: grid;
+      gap: 7px;
+    }
+
+    .combo-recorder.recording {
+      border-color: rgba(255, 209, 102, 0.9);
+      background: rgba(255, 209, 102, 0.08);
+    }
+
+    .combo-recorder-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .combo-draft {
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffe394;
+      min-height: 18px;
+    }
+
+    .combo-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .combo-presets button {
+      height: 26px;
+      padding: 0 9px;
+      font-size: 11px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+    }
+
+    .combo-presets button:hover {
+      color: var(--text);
     }
 
     .roi-grid {
@@ -522,17 +584,27 @@
     </div>
 
     <div class="field">
-      <label>21초 감지를 시작할 행동 트리거 키 (롤 조작 가로채기 없음 · 복수 선택)</label>
-      <div class="trigger-chips" id="triggerKeysGrid">
-        <label class="trigger-chip"><input type="checkbox" value="Tab"> Tab (스코어보드)</label>
-        <label class="trigger-chip"><input type="checkbox" value="Enter"> Enter (채팅)</label>
-        <label class="trigger-chip"><input type="checkbox" value="G"> G (핑)</label>
-        <label class="trigger-chip"><input type="checkbox" value="V"> V (후퇴핑)</label>
-        <label class="trigger-chip"><input type="checkbox" value="D"> D (내 스펠)</label>
-        <label class="trigger-chip"><input type="checkbox" value="F"> F (내 스펠)</label>
-        <label class="trigger-chip"><input type="checkbox" value="Mouse4"> Mouse4</label>
-        <label class="trigger-chip"><input type="checkbox" value="Mouse5"> Mouse5</label>
-        <label class="trigger-chip"><input type="checkbox" value="MouseMiddle"> 휠 클릭</label>
+      <label>21초 감지를 시작할 행동 트리거 조합 (최대 3개 키/마우스 조합 · 복수 등록 가능 · 롤 조작 가로채기 없음)</label>
+      <div class="trigger-chips" id="triggerComboList"></div>
+
+      <div class="combo-recorder" id="comboRecorder">
+        <div class="combo-recorder-top">
+          <span class="combo-draft" id="comboDraftText">키1 + 키2 + 키3 조합을 자유롭게 추가할 수 있습니다.</span>
+          <div style="display: flex; gap: 6px;">
+            <button type="button" id="comboRecordBtn" style="height: 30px; padding: 0 11px; font-size: 11.5px;">+ 조합 녹화</button>
+            <button type="button" id="comboConfirmBtn" class="primary" style="height: 30px; padding: 0 11px; font-size: 11.5px; display: none;">추가</button>
+            <button type="button" id="comboCancelBtn" style="height: 30px; padding: 0 10px; font-size: 11.5px; display: none;">취소</button>
+          </div>
+        </div>
+        <div class="combo-presets">
+          <button type="button" data-preset-combo="Tab+MouseLeft">+ Tab+좌클릭 (스펠 핑)</button>
+          <button type="button" data-preset-combo="Alt+MouseLeft">+ Alt+좌클릭 (핑)</button>
+          <button type="button" data-preset-combo="G+MouseLeft">+ G+좌클릭 (핑)</button>
+          <button type="button" data-preset-combo="Tab+Alt+MouseLeft">+ Tab+Alt+좌클릭</button>
+          <button type="button" data-preset-combo="Enter">+ Enter (채팅)</button>
+          <button type="button" data-preset-combo="Tab">+ Tab</button>
+          <button type="button" data-preset-combo="Mouse4">+ Mouse4</button>
+        </div>
       </div>
     </div>
 
@@ -766,6 +838,150 @@
 
     let currentVoiceHotkey = "F8";
     let capturingVoiceHotkey = false;
+    let currentTriggerCombos = ["Tab+MouseLeft", "Enter", "G+MouseLeft"];
+    let recordingCombo = false;
+    let draftComboTokens = [];
+
+    function formatComboLabel(combo) {
+      return String(combo || "")
+        .split("+")
+        .map(part => {
+          const p = part.trim();
+          if (/^MouseLeft$/i.test(p)) return "좌클릭";
+          if (/^MouseRight$/i.test(p)) return "우클릭";
+          if (/^MouseMiddle$/i.test(p)) return "휠클릭";
+          if (/^Mouse4$/i.test(p)) return "옆버튼1(M4)";
+          if (/^Mouse5$/i.test(p)) return "옆버튼2(M5)";
+          if (/^Control$/i.test(p)) return "Ctrl";
+          return p;
+        })
+        .join(" + ");
+    }
+
+    function renderTriggerCombos() {
+      const container = $("triggerComboList");
+      if (!container) return;
+      if (currentTriggerCombos.length === 0) {
+        container.innerHTML = `<span class="hint">등록된 트리거 조합이 없습니다. 아래에서 추가해 주세요.</span>`;
+        return;
+      }
+      container.innerHTML = currentTriggerCombos
+        .map((combo, idx) => `
+          <span class="trigger-pill">
+            <span>${escapeHtml(formatComboLabel(combo))}</span>
+            <button type="button" data-remove-combo="${idx}" title="삭제">×</button>
+          </span>
+        `)
+        .join("");
+      container.querySelectorAll("[data-remove-combo]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.removeCombo);
+          currentTriggerCombos.splice(idx, 1);
+          renderTriggerCombos();
+        });
+      });
+    }
+
+    function updateComboRecorderUI() {
+      const box = $("comboRecorder");
+      const draftEl = $("comboDraftText");
+      const recBtn = $("comboRecordBtn");
+      const okBtn = $("comboConfirmBtn");
+      const cancelBtn = $("comboCancelBtn");
+      box.classList.toggle("recording", recordingCombo);
+      recBtn.style.display = recordingCombo ? "none" : "inline-flex";
+      okBtn.style.display = recordingCombo ? "inline-flex" : "none";
+      cancelBtn.style.display = recordingCombo ? "inline-flex" : "none";
+
+      if (!recordingCombo) {
+        draftEl.textContent = "키1 + 키2 + 키3 조합을 자유롭게 추가할 수 있습니다. (마우스 버튼 포함)";
+        draftEl.style.color = "var(--muted)";
+        return;
+      }
+      draftEl.style.color = "#ffe394";
+      if (draftComboTokens.length === 0) {
+        draftEl.textContent = "조합할 키/마우스 버튼을 순서대로 누르세요 (최대 3개 · Esc 취소)";
+      } else {
+        draftEl.textContent = `녹화됨 (${draftComboTokens.length}/3): ${formatComboLabel(draftComboTokens.join("+"))}`;
+      }
+    }
+
+    function startComboRecording() {
+      stopHotkeyCapture();
+      recordingCombo = true;
+      draftComboTokens = [];
+      window.overlayAPI.setHotkeyCapture(true);
+      updateComboRecorderUI();
+    }
+
+    function stopComboRecording() {
+      if (!recordingCombo) return;
+      recordingCombo = false;
+      draftComboTokens = [];
+      window.overlayAPI.setHotkeyCapture(false);
+      updateComboRecorderUI();
+    }
+
+    function addTriggerCombo(comboStr) {
+      const cleaned = String(comboStr || "").trim();
+      if (!cleaned) return false;
+      const parts = cleaned.split("+").filter(Boolean);
+      if (parts.length === 0 || parts.length > 3) return false;
+      if (parts.length === 1 && (parts[0] === "MouseLeft" || parts[0] === "MouseRight")) {
+        showMessage("좌클릭·우클릭 단독은 롤 조작과 겹쳐 불가합니다. Tab+좌클릭처럼 조합해 주세요!", true);
+        return false;
+      }
+      const canonical = [...parts].sort().join("+");
+      const exists = currentTriggerCombos.some(c => [...c.split("+")].sort().join("+") === canonical);
+      if (!exists) {
+        currentTriggerCombos.push(cleaned);
+        renderTriggerCombos();
+      }
+      return true;
+    }
+
+    function confirmDraftCombo() {
+      if (draftComboTokens.length === 0) {
+        stopComboRecording();
+        return;
+      }
+      if (addTriggerCombo(draftComboTokens.join("+"))) {
+        stopComboRecording();
+      }
+    }
+
+    function singleKeyTokenFromEvent(event) {
+      const code = event.code || "";
+      if (code === "ControlLeft" || code === "ControlRight") return "Control";
+      if (code === "AltLeft" || code === "AltRight") return "Alt";
+      if (code === "ShiftLeft" || code === "ShiftRight") return "Shift";
+      if (code === "Tab") return "Tab";
+      if (code === "Enter" || code === "NumpadEnter") return "Enter";
+      if (code === "Space") return "Space";
+      if (code === "CapsLock") return "CapsLock";
+      if (code === "Backquote") return "`";
+      if (/^F([1-9]|1\d|2[0-4])$/.test(code)) return code;
+      if (/^Key([A-Z])$/.test(code)) return code.slice(3);
+      if (/^Digit(\d)$/.test(code)) return code.slice(5);
+      if (/^Numpad(\d)$/.test(code)) return `Num${code.slice(6)}`;
+      const extras = {
+        Insert: "Insert", Delete: "Delete", Home: "Home", End: "End",
+        PageUp: "PageUp", PageDown: "PageDown", Minus: "-", Equal: "=",
+        BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'",
+        Comma: ",", Period: ".", Slash: "/"
+      };
+      return extras[code] || null;
+    }
+
+    function mouseTokenFromEvent(event) {
+      return ({
+        0: "MouseLeft",
+        1: "MouseMiddle",
+        2: "MouseRight",
+        3: "Mouse4",
+        4: "Mouse5"
+      })[event.button] || null;
+    }
 
     function updateCostPreview() {
       const s1 = STAGE1_COST_INFO[$("voiceTranscribeModel").value] || { monthlyWon: 0, free: true, note: "-" };
@@ -939,8 +1155,30 @@
       $("autoCaptureReasoningEffort").addEventListener("change", updateCostPreview);
       $("previewRoiBtn").addEventListener("click", runRoiPreview);
       $("testVisionBtn").addEventListener("click", runVisionTest);
+      $("comboRecordBtn").addEventListener("click", startComboRecording);
+      $("comboConfirmBtn").addEventListener("click", confirmDraftCombo);
+      $("comboCancelBtn").addEventListener("click", stopComboRecording);
+      document.querySelectorAll("[data-preset-combo]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          addTriggerCombo(btn.dataset.presetCombo);
+        });
+      });
 
       window.addEventListener("keydown", event => {
+        if (recordingCombo) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.key === "Escape") {
+            stopComboRecording();
+            return;
+          }
+          const tok = singleKeyTokenFromEvent(event);
+          if (tok && !draftComboTokens.includes(tok) && draftComboTokens.length < 3) {
+            draftComboTokens.push(tok);
+            updateComboRecorderUI();
+          }
+          return;
+        }
         if (!capturingVoiceHotkey) return;
         event.preventDefault();
         event.stopPropagation();
@@ -959,6 +1197,18 @@
       }, true);
 
       const handleCaptureMouse = event => {
+        if (recordingCombo) {
+          // Allow clicking Confirm / Cancel buttons normally
+          if (event.target.closest("#comboConfirmBtn, #comboCancelBtn")) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const tok = mouseTokenFromEvent(event);
+          if (tok && !draftComboTokens.includes(tok) && draftComboTokens.length < 3) {
+            draftComboTokens.push(tok);
+            updateComboRecorderUI();
+          }
+          return;
+        }
         if (!capturingVoiceHotkey) return;
 
         if (event.button === 0) {
@@ -985,21 +1235,24 @@
 
       window.addEventListener("mousedown", handleCaptureMouse, true);
       window.addEventListener("auxclick", event => {
-        if (capturingVoiceHotkey) {
+        if (capturingVoiceHotkey || recordingCombo) {
           event.preventDefault();
           event.stopPropagation();
         }
       }, true);
       window.addEventListener("mouseup", event => {
-        if (capturingVoiceHotkey && event.button >= 1) {
+        if ((capturingVoiceHotkey || recordingCombo) && event.button >= 1) {
           event.preventDefault();
           event.stopPropagation();
         }
       }, true);
       window.addEventListener("contextmenu", event => {
-        if (capturingVoiceHotkey) event.preventDefault();
+        if (capturingVoiceHotkey || recordingCombo) event.preventDefault();
       }, true);
-      window.addEventListener("blur", stopHotkeyCapture);
+      window.addEventListener("blur", () => {
+        stopHotkeyCapture();
+        stopComboRecording();
+      });
 
       $("saveBtn").addEventListener("click", saveForm);
       $("voiceTestBtn").addEventListener("click", runVoiceTextTest);
@@ -1033,10 +1286,11 @@
 
       $("autoCaptureEnabled").checked = settings.autoCaptureEnabled !== false;
       $("autoCaptureVoiceEnabled").checked = settings.autoCaptureVoiceEnabled !== false;
-      const triggerSet = new Set(settings.autoCaptureTriggerKeys || ["Tab", "Enter", "G", "V"]);
-      document.querySelectorAll("#triggerKeysGrid input[type='checkbox']").forEach(cb => {
-        cb.checked = triggerSet.has(cb.value);
-      });
+      currentTriggerCombos = Array.isArray(settings.autoCaptureTriggerKeys)
+        ? settings.autoCaptureTriggerKeys.slice()
+        : ["Tab+MouseLeft", "Enter", "G+MouseLeft"];
+      renderTriggerCombos();
+      updateComboRecorderUI();
       const vSelect = $("autoCaptureVisionModel");
       const vVal = settings.autoCaptureVisionModel || "openai:gpt-6.2-sol";
       vSelect.value = [...vSelect.options].some(o => o.value === vVal) ? vVal : "openai:gpt-6.2-sol";
@@ -1095,13 +1349,12 @@
 
     async function saveForm() {
       stopHotkeyCapture();
+      stopComboRecording();
       const voiceTranscribeModel = $("voiceTranscribeModel").value;
       const voiceInterpretModel = $("voiceInterpretModel").value;
       const geminiApiKey = $("geminiApiKey").value.trim();
       const openaiApiKey = $("openaiApiKey").value.trim();
-      const autoCaptureTriggerKeys = [
-        ...document.querySelectorAll("#triggerKeysGrid input[type='checkbox']:checked")
-      ].map(cb => cb.value);
+      const autoCaptureTriggerKeys = currentTriggerCombos.slice();
 
       const payload = {
         liveClientEnabled: $("liveClientEnabled").checked,
