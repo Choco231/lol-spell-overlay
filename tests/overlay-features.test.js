@@ -253,25 +253,24 @@ test("parseVoiceCommands handles lanes, champion nicknames, disambiguation, mult
   assert.deepEqual(sc3.map(c => `${c.lane}:${c.spellId}`), ["MID:SummonerFlash", "JUG:SummonerFlash"]);
 });
 
-test("settingsStore saves and reloads sanitized settings safely including multi-provider API keys", () => {
+test("settingsStore saves and reloads sanitized settings safely including cross-provider models", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lol-overlay-test-"));
   try {
     const store = createSettingsStore(tmpDir);
     const saved = store.save({
       riotRegion: "INVALID",
-      voiceProvider: "openai",
+      voiceTranscribeModel: "gemini:gemini-transcribe-1",
+      voiceInterpretModel: "openai:gpt-5.4-nano",
       geminiApiKey: "test-gem-key",
       openaiApiKey: "test-oai-key",
-      geminiModel: "gemini-4-helium",
-      openaiModel: "",
       voiceEnabled: true,
       voiceMaxDurationMs: 99999
     });
     assert.equal(saved.riotRegion, "kr");
-    assert.equal(saved.voiceProvider, "openai");
+    assert.equal(saved.voiceTranscribeModel, "gemini:gemini-transcribe-1");
+    assert.equal(saved.voiceInterpretModel, "openai:gpt-5.4-nano");
     assert.equal(saved.geminiApiKey, "test-gem-key");
     assert.equal(saved.openaiApiKey, "test-oai-key");
-    assert.equal(saved.geminiModel, "gemini-4-helium");
     assert.equal(saved.voiceEnabled, true);
     assert.equal(saved.voiceMaxDurationMs, 15000);
 
@@ -279,9 +278,12 @@ test("settingsStore saves and reloads sanitized settings safely including multi-
     const migrated = sanitizeSettings({ voiceProvider: "gemini", voiceApiKey: "legacy-key" });
     assert.equal(migrated.geminiApiKey, "legacy-key");
     assert.equal(migrated.openaiApiKey, "");
+    assert.equal(migrated.voiceTranscribeModel, "gemini:gemini-transcribe-1");
+    assert.equal(migrated.voiceInterpretModel, "gemini:gemini-4-helium");
 
     const reloaded = store.load();
-    assert.equal(reloaded.voiceProvider, "openai");
+    assert.equal(reloaded.voiceTranscribeModel, "gemini:gemini-transcribe-1");
+    assert.equal(reloaded.voiceInterpretModel, "openai:gpt-5.4-nano");
     assert.equal(reloaded.geminiApiKey, "test-gem-key");
     assert.equal(reloaded.openaiApiKey, "test-oai-key");
     assert.equal(sanitizeSettings({}).voiceHotkey, "F8");
