@@ -9,7 +9,7 @@ const { parseVoiceCommands } = require("../lib/voice-parser");
 const { parseCompactGeminiOutput } = require("../lib/voice-stt");
 const { createSettingsStore, sanitizeSettings } = require("../lib/settings");
 const { parseNativeHotkey, isNativeHotkey } = require("../lib/win-hotkey");
-const { resolveTriggerEntries } = require("../lib/win-key-watcher");
+const { resolveTriggerEntries, buildMultiComboWatcherScript } = require("../lib/win-key-watcher");
 const { parseVisionSpellOutput } = require("../lib/vision-analyzer");
 const { createAutoCaptureDeduplicator } = require("../lib/auto-capture-manager");
 
@@ -420,4 +420,9 @@ test("win-key-watcher resolves 1-to-3 key keyboard/mouse combos, raw VK codes, a
   assert.deepEqual(entries[1].vks, [0x09, 0x12, 0x01]);
   assert.deepEqual(entries[4].vks, [0xaf]);
   assert.deepEqual(entries[5].vks, [0x11, 0xaf]);
+
+  // Ensure single-combo PowerShell script uses PSCustomObject so PS 5.1 does not unwrap nested arrays
+  const singleEntry = resolveTriggerEntries(["Tab+MouseLeft"]);
+  const psScript = buildMultiComboWatcherScript(singleEntry);
+  assert.match(psScript, /\[PSCustomObject\]@\{\s*Name\s*=\s*"Tab\+MouseLeft";\s*Vks\s*=\s*\[int\[\]\]@\(9,1\)\s*\}/);
 });
