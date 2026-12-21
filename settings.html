@@ -645,6 +645,10 @@
         <span id="visionCallsLabel">화면 Vision 1회 / 1판 예상</span>
         <strong id="visionUnitCostText">-</strong>
       </div>
+      <div class="cost-line">
+        <span>0~10분 우통 툴팁 판별 추가 (판당 ~3회 · 영감 미확인만)</span>
+        <strong id="visionTooltipCostText">-</strong>
+      </div>
       <div class="cost-total">
         <span>화면 Vision 월 예상 비용 (하루 10판 · 월 300판 기준)</span>
         <span id="visionMonthlyCostText">-</span>
@@ -850,12 +854,21 @@
       "gemini:gemini-3.5-flash-lite": { free: true, freeNote: "무료 500회/일", paidCallWon: 0.12 },
       "local": { free: true, freeNote: "완전 무료", paidCallWon: 0 }
     };
+    // Vision single high-detail image empirically measured (~871 input tok + output tok)
     const VISION_CALL_WON = {
-      "openai:gpt-6.2-sol": { none: 1.45, low: 1.45, medium: 1.55, high: 2.20 },
-      "openai:gpt-6-luna": { none: 0.07, low: 0.18, medium: 0.28, high: 0.48 },
-      "openai:gpt-5.4-mini": { none: 0.28, low: 0.74, medium: 1.25, high: 2.15 },
-      "gemini:gemini-4-helium": { free: true, freeNote: "무료 20회/일", paidCallWon: 0.85 },
-      "gemini:gemini-3.5-flash-lite": { free: true, freeNote: "무료 500회/일", paidCallWon: 0.18 }
+      "openai:gpt-6.2-sol": { none: 2.65, low: 2.65, medium: 2.75, high: 3.00 },
+      "openai:gpt-6-luna": { none: 0.14, low: 0.21, medium: 0.28, high: 0.35 },
+      "openai:gpt-5.4-mini": { none: 0.55, low: 0.95, medium: 1.45, high: 2.30 },
+      "gemini:gemini-4-helium": { free: true, freeNote: "무료 20회/일", paidCallWon: 0.95 },
+      "gemini:gemini-3.5-flash-lite": { free: true, freeNote: "무료 500회/일", paidCallWon: 0.22 }
+    };
+    // Extra input token delta empirically measured for 2nd tooltip image (+446 input tok)
+    const TOOLTIP_EXTRA_WON = {
+      "openai:gpt-6.2-sol": 1.25,
+      "openai:gpt-6-luna": 0.06,
+      "openai:gpt-5.4-mini": 0.40,
+      "gemini:gemini-4-helium": 0.35,
+      "gemini:gemini-3.5-flash-lite": 0.08
     };
 
     function estimateLlmCost(model, effort, callsPerMonth, priceTable = LLM_CALL_WON) {
@@ -1079,10 +1092,11 @@
         $("totalCostText").textContent = `월 약 ${total.toLocaleString()}원`;
       }
 
-      // Section 2 Vision cost preview: single-shot trigger (~12 shots/game) + optional background poll
+      // Section 2 Vision cost preview: single-shot trigger (~12 shots/game) + optional background poll + optional 0-10m tooltip check
       const vModel = $("autoCaptureVisionModel").value;
       const vEffort = $("autoCaptureReasoningEffort").value;
       const bgPollSec = Number($("autoCaptureBackgroundPollSec").value || 0);
+      const cosmicTipOn = Boolean($("cosmicTooltipEnabled")?.checked);
       const bgFramesPerGame = bgPollSec > 0 ? Math.round((1800 / bgPollSec) * 0.85) : 0;
       const framesPerGame = 12 + bgFramesPerGame;
       const framesPerMonth = framesPerGame * 300;
@@ -1093,16 +1107,34 @@
         : `화면 Vision 1회 / 1판(트리거 즉시 1장 · ~${framesPerGame}회)`;
 
       const vEst = estimateLlmCost(vModel, vEffort, framesPerMonth, VISION_CALL_WON);
+      const tipImgExtra = TOOLTIP_EXTRA_WON[vModel] || 0;
+      // 0-10m Cosmic check: ~2 extra ready-spell checks (base + tooltip) + ~1 piggybacked check (tooltip delta only) per game
+      const tipPerGameWon = cosmicTipOn
+        ? (vEst.callWon > 0 ? (2 * (vEst.callWon + tipImgExtra) + tipImgExtra) : 0)
+        : 0;
+      const tipPaidPerGameWon = cosmicTipOn
+        ? (2 * ((VISION_CALL_WON[vModel]?.paidCallWon || 0) + tipImgExtra) + tipImgExtra)
+        : 0;
+      const tipMonthlyWon = Math.round(tipPerGameWon * 300);
+      const tipPaidMonthlyWon = Math.round(tipPaidPerGameWon * 300);
+
       const effectiveEffort = (vModel === "openai:gpt-6.2-sol" && vEffort === "none") ? "low 자동 적용" : vEffort;
       if (vEst.callWon === 0) {
         $("visionUnitCostText").textContent = vEst.note;
-        $("visionMonthlyCostText").textContent = vEst.paidWon > 0
-          ? `월 0원 (무료 한도 초과 시 유료 약 ${vEst.paidWon.toLocaleString()}원)`
+        $("visionTooltipCostText").textContent = cosmicTipOn
+          ? `0원 (무료 한도 내 · 유료 시 월 +${tipPaidMonthlyWon.toLocaleString()}원)`
+          : "끄기 (0원)";
+        const totalPaid = vEst.paidWon + tipPaidMonthlyWon;
+        $("visionMonthlyCostText").textContent = totalPaid > 0
+          ? `월 0원 (무료 한도 초과 시 유료 약 ${totalPaid.toLocaleString()}원)`
           : "월 0원";
       } else {
         const perGame = Math.round(vEst.callWon * framesPerGame);
         $("visionUnitCostText").textContent = `1회 약 ${vEst.callWon.toFixed(2)}원 · 1판 약 ${perGame.toLocaleString()}원`;
-        $("visionMonthlyCostText").textContent = `월 약 ${vEst.monthlyWon.toLocaleString()}원 (${effectiveEffort})`;
+        $("visionTooltipCostText").textContent = cosmicTipOn
+          ? `1판 약 +${Math.round(tipPerGameWon).toLocaleString()}원 (월 +${tipMonthlyWon.toLocaleString()}원)`
+          : "끄기 (0원)";
+        $("visionMonthlyCostText").textContent = `월 약 ${(vEst.monthlyWon + tipMonthlyWon).toLocaleString()}원 (${effectiveEffort})`;
       }
     }
 
@@ -1257,6 +1289,7 @@
       $("autoCaptureVisionModel").addEventListener("change", updateCostPreview);
       $("autoCaptureReasoningEffort").addEventListener("change", updateCostPreview);
       $("autoCaptureBackgroundPollSec").addEventListener("change", updateCostPreview);
+      $("cosmicTooltipEnabled").addEventListener("change", updateCostPreview);
       $("pickChatRoiBtn").addEventListener("click", () => runDragPickRoi("chat"));
       $("previewRoiBtn").addEventListener("click", runRoiPreview);
       $("testVisionBtn").addEventListener("click", runVisionTest);
