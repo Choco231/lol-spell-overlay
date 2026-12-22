@@ -16,8 +16,11 @@ let settingsWindow = null;
 let roiPickerWindow = null;
 let pendingRoiPickResolve = null;
 let roiPickerFreezeShortcuts = [];
+let roiPickerCountdownTimer = null;
 
 function unregisterRoiPickerShortcuts() {
+  clearInterval(roiPickerCountdownTimer);
+  roiPickerCountdownTimer = null;
   for (const acc of roiPickerFreezeShortcuts) {
     try { globalShortcut.unregister(acc); } catch {}
   }
@@ -60,7 +63,7 @@ async function freezeRoiPickerScreen() {
   }
 }
 
-function armRoiPickerPrepareMode(win) {
+function armRoiPickerPrepareMode(win, delaySec = 10) {
   unregisterRoiPickerShortcuts();
   if (!win || win.isDestroyed()) return;
 
@@ -70,14 +73,29 @@ function armRoiPickerPrepareMode(win) {
     win.showInactive();
   } catch {}
 
-  const freezeKeys = ["Space", "F9"];
-  for (const key of freezeKeys) {
+  let remaining = Math.max(1, Math.round(Number(delaySec) || 10));
+  const emitTick = () => {
+    if (!win || win.isDestroyed()) return;
     try {
-      if (globalShortcut.register(key, () => { freezeRoiPickerScreen(); })) {
-        roiPickerFreezeShortcuts.push(key);
-      }
+      win.webContents.send("overlay:roi-picker-countdown", { remainingSec: remaining });
     } catch {}
-  }
+  };
+  emitTick();
+
+  roiPickerCountdownTimer = setInterval(() => {
+    if (!win || win.isDestroyed()) {
+      unregisterRoiPickerShortcuts();
+      return;
+    }
+    remaining -= 1;
+    if (remaining <= 0) {
+      freezeRoiPickerScreen();
+    } else {
+      emitTick();
+    }
+  }, 1000);
+
+  // Optional desktop-only Escape cancel (countdown always fires reliably even while LoL has focus)
   try {
     if (globalShortcut.register("Escape", () => { finishRoiPick({ ok: false, canceled: true }); })) {
       roiPickerFreezeShortcuts.push("Escape");

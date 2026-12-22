@@ -92,16 +92,22 @@
       font-size: 12px;
     }
 
-    .guide-bar kbd {
+    .guide-bar .countdown-num {
       display: inline-block;
-      padding: 1px 6px;
-      border-radius: 4px;
-      border: 1px solid rgba(255, 209, 102, 0.6);
-      background: rgba(255, 209, 102, 0.16);
+      min-width: 28px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 209, 102, 0.22);
+      border: 1px solid rgba(255, 209, 102, 0.85);
       color: #ffe399;
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 700;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .guide-bar .countdown-num.urgent {
+      background: rgba(255, 93, 115, 0.30);
+      border-color: rgba(255, 93, 115, 0.95);
+      color: #ffd8dd;
     }
 
     .guide-btn {
@@ -278,6 +284,7 @@
     }
 
     let inPrepare = startInPrepare;
+    let countdownSec = 10;
     let frozenReady = false;
     let dragging = false;
     let startX = 0;
@@ -288,20 +295,21 @@
     function updateGuideMode() {
       document.body.classList.toggle("prepare-mode", inPrepare);
       if (inPrepare) {
-        guideMsg.innerHTML = `롤 화면에서 <kbd>Tab</kbd> + 마우스로 화면을 띄운 뒤 <kbd>Space</kbd> 또는 <kbd>F9</kbd> 를 눌러 고정하세요`;
-        guideSub.textContent = "Esc 취소";
+        const urgentCls = countdownSec <= 3 ? " urgent" : "";
+        guideMsg.innerHTML = `<span class="countdown-num${urgentCls}">${countdownSec}초</span> 후 화면 자동 고정 — 지금 롤에서 Tab + 마우스로 화면을 띄워두세요!`;
+        guideSub.textContent = "자동 캡처 대기 중";
         prepareBtn.style.display = "none";
       } else if (frozenReady) {
         guideMsg.textContent = gridMode === "5x2"
           ? "화면이 고정되었습니다! 상대 5명 스펠 아이콘(위·아래 10칸)을 드래그로 감싸세요"
           : "화면이 고정되었습니다! 이제 Tab에서 손을 떼고 영역을 드래그하세요";
         guideSub.textContent = "Esc / 우클릭 취소";
-        prepareBtn.textContent = "다시 화면 띄우기";
+        prepareBtn.textContent = "10초 후 다시 고정";
         prepareBtn.style.display = "inline-block";
       } else {
         guideMsg.textContent = "원하는 영역을 마우스로 드래그하세요";
         guideSub.textContent = "Esc / 우클릭 취소";
-        prepareBtn.textContent = "롤에서 Tab·마우스 띄운 후 고정";
+        prepareBtn.textContent = "10초 후 롤 화면 고정";
         prepareBtn.style.display = "inline-block";
       }
     }
@@ -314,12 +322,19 @@
     prepareBtn.addEventListener("click", event => {
       event.stopPropagation();
       inPrepare = true;
+      countdownSec = 10;
       frozenReady = false;
       document.body.classList.remove("has-frozen");
       selectBox.style.display = "none";
       dimsBadge.style.display = "none";
       updateGuideMode();
       window.overlayAPI?.enterRoiPrepareMode();
+    });
+
+    window.overlayAPI?.onRoiPickerCountdown(payload => {
+      if (!inPrepare) return;
+      countdownSec = Math.max(1, Number(payload?.remainingSec || 1));
+      updateGuideMode();
     });
 
     window.overlayAPI?.onRoiPickerFrozen(payload => {
