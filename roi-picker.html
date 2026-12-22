@@ -175,10 +175,10 @@
       display: flex;
     }
 
-    /* Exact measured LoL Tab scoreboard proportions: 5 pairs (70 each) + 4 dark gaps (31 each) = 474 */
+    /* Dynamic per-user gap ratio controlled by CSS variable --lane-pct = 100 / (5 + 4 * gapRatio) */
     .grid-lane {
-      height: 14.77%;
-      flex: 0 0 14.77%;
+      height: var(--lane-pct, 14.79%);
+      flex: 0 0 var(--lane-pct, 14.79%);
       position: relative;
       border-top: 1.5px solid rgba(76, 201, 240, 0.95);
       border-bottom: 1.5px solid rgba(76, 201, 240, 0.95);
@@ -254,6 +254,11 @@
     const label = params.get("label") || "영역 선택";
     const startInPrepare = params.get("prepare") === "1";
     const gridMode = params.get("grid") || "";
+    const parsedGap = Number(params.get("gapRatio"));
+    let currentGapRatio = Number.isFinite(parsedGap) && params.get("gapRatio") !== ""
+      ? Math.max(0, Math.min(1.0, parsedGap))
+      : 0.44;
+    let userAdjustedGap = false;
 
     const frozenBg = document.getElementById("frozenBg");
     const titleTag = document.getElementById("titleTag");
@@ -264,9 +269,15 @@
     const selectBox = document.getElementById("selectBox");
     const dimsBadge = document.getElementById("dimsBadge");
 
+    function applyGridGapCss() {
+      const lanePct = (100 / (5 + 4 * currentGapRatio)).toFixed(2);
+      selectBox.style.setProperty("--lane-pct", `${lanePct}%`);
+    }
+
     titleTag.textContent = `[${label}]`;
     if (gridMode === "5x2") {
       selectBox.classList.add("show-grid");
+      applyGridGapCss();
     }
 
     const initX = Number(params.get("xPct"));
@@ -302,7 +313,7 @@
         prepareBtn.style.display = "none";
       } else if (frozenReady) {
         guideMsg.textContent = gridMode === "5x2"
-          ? "화면이 고정되었습니다! TOP 첫 스펠 맨 위 ~ SUP 마지막 스펠 맨 아래까지 드래그하세요 (빈칸 자동 계산)"
+          ? `화면 고정됨! TOP 첫 스펠 맨 위 ~ SUP 마지막 스펠 맨 아래 드래그 (마우스 휠로 빈칸 ${Math.round(currentGapRatio * 100)}% 조절)`
           : "화면이 고정되었습니다! 이제 Tab에서 손을 떼고 영역을 드래그하세요";
         guideSub.textContent = "Esc / 우클릭 취소";
         prepareBtn.textContent = "5초 후 다시 고정";
@@ -363,6 +374,78 @@
       return { left, top, width, height };
     }
 
+    function autoDetectGapRatioFromCanvas(canvas) {
+      try {
+        const w = canvas.width;
+        const h = canvas.height;
+        if (w < 8 || h < 80) return null;
+        const ctx = canvas.getContext("2d");
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const x0 = Math.floor(w * 0.15);
+        const x1 = Math.max(x0 + 1, Math.floor(w * 0.85));
+        const rowAvg = new Float32Array(h);
+        let minV = 255;
+        let maxV = 0;
+        for (let y = 0; y < h; y++) {
+          let sum = 0;
+          for (let x = x0; x < x1; x++) {
+            const i = (y * w + x) * 4;
+            sum += (data[i] + data[i + 1] + data[i + 2]) / 3;
+          }
+          const avg = sum / (x1 - x0);
+          rowAvg[y] = avg;
+          if (avg < minV) minV = avg;
+          if (avg > maxV) maxV = avg;
+        }
+        if (maxV - minV < 25) return null;
+        const thresh = minV + (maxV - minV) * 0.22;
+
+        // Collect bright icon bands, then merge thin inner gaps (< 2.5% of height, between D and F of same lane)
+        const rawBands = [];
+        let inBand = false;
+        let bStart = 0;
+        for (let y = 0; y < h; y++) {
+          const bright = rowAvg[y] > thresh;
+          if (bright && !inBand) { inBand = true; bStart = y; }
+          else if (!bright && inBand) {
+            inBand = false;
+            if (y - bStart >= 3) rawBands.push({ y0: bStart, y1: y - 1 });
+          }
+        }
+        if (inBand && h - bStart >= 3) rawBands.push({ y0: bStart, y1: h - 1 });
+
+        const maxInnerGap = Math.max(2, Math.round(h * 0.028));
+        const pairs = [];
+        for (const band of rawBands) {
+          const prev = pairs[pairs.length - 1];
+          if (prev && band.y0 - prev.y1 <= maxInnerGap) {
+            prev.y1 = band.y1;
+          } else {
+            pairs.push({ y0: band.y0, y1: band.y1 });
+          }
+        }
+
+        // Filter out tiny 1-line divider artifacts (< 5% of height)
+        const validPairs = pairs.filter(p => (p.y1 - p.y0 + 1) >= h * 0.06);
+        if (validPairs.length !== 5) return null;
+
+        let pairSum = 0;
+        let gapSum = 0;
+        for (let i = 0; i < 5; i++) {
+          pairSum += (validPairs[i].y1 - validPairs[i].y0 + 1);
+          if (i < 4) gapSum += Math.max(0, validPairs[i + 1].y0 - validPairs[i].y1 - 1);
+        }
+        const avgPair = pairSum / 5;
+        const avgGap = gapSum / 4;
+        if (avgPair <= 0) return null;
+        const ratio = Math.round((avgGap / avgPair) * 100) / 100;
+        if (ratio >= 0 && ratio <= 1.0) return ratio;
+        return null;
+      } catch {
+        return null;
+      }
+    }
+
     function cropFrozenPreview(roi) {
       if (!frozenReady || !frozenBg.naturalWidth || !frozenBg.naturalHeight) return null;
       try {
@@ -378,9 +461,10 @@
         canvas.height = dh;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(frozenBg, sx, sy, sw, sh, 0, 0, dw, dh);
+        const detectedGapRatio = gridMode === "5x2" ? autoDetectGapRatioFromCanvas(canvas) : null;
         const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
         const jpegBase64 = dataUrl.replace(/^data:image\/jpeg;base64,/, "");
-        return { jpegBase64, width: dw, height: dh };
+        return { jpegBase64, width: dw, height: dh, detectedGapRatio };
       } catch {
         return null;
       }
@@ -456,8 +540,21 @@
       const hPct = Math.max(4, Math.min(round1(100 - yPct), round1((height / window.innerHeight) * 100)));
       const roi = { xPct, yPct, wPct, hPct };
       const preview = cropFrozenPreview(roi);
-      finish({ ok: true, roi, preview });
+      const finalGapRatio = gridMode === "5x2"
+        ? (userAdjustedGap ? currentGapRatio : (preview?.detectedGapRatio ?? currentGapRatio))
+        : undefined;
+      finish({ ok: true, roi, preview, gapRatio: finalGapRatio, autoDetectedGap: Boolean(!userAdjustedGap && preview?.detectedGapRatio != null) });
     });
+
+    window.addEventListener("wheel", event => {
+      if (inPrepare || gridMode !== "5x2") return;
+      event.preventDefault();
+      userAdjustedGap = true;
+      const step = event.deltaY < 0 ? 0.02 : -0.02;
+      currentGapRatio = Math.max(0, Math.min(1.0, Math.round((currentGapRatio + step) * 100) / 100));
+      applyGridGapCss();
+      updateGuideMode();
+    }, { passive: false });
 
     window.addEventListener("contextmenu", event => {
       if (inPrepare) return;

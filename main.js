@@ -562,7 +562,8 @@ function openRoiPickerWindow(options = {}) {
     const query = {
       label: String(options?.label || "영역 선택"),
       prepare: startInPrepare ? "1" : "0",
-      grid: String(options?.gridMode || "")
+      grid: String(options?.gridMode || ""),
+      gapRatio: Number.isFinite(Number(options?.gapRatio)) ? String(options.gapRatio) : ""
     };
     const initRoi = options?.initialRoi;
     if (initRoi && typeof initRoi === "object") {

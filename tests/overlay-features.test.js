@@ -826,6 +826,11 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
   // SUP spell 0 (y=65.5%) -> Flash; SUP spell 1 (y=68.5%) -> Exhaust!
   assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 65.5 }, gridRoi, lanes)?.spellId, "SummonerFlash");
   assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 68.5 }, gridRoi, lanes)?.spellId, "SummonerExhaust");
+  // Custom per-user gapRatio = 0 (no gap, equal 5 lanes of 8% each) -> y=37.2% is now TOP spell 1, NOT a gap!
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 37.2 }, gridRoi, lanes, 0)?.spellId, "SummonerTeleport");
+  // Custom per-user gapRatio = 0.70 (wide gap: 5 + 4*0.7 = 7.8 units; TOP=0..1, GAP=1..1.7 -> y=37.2% is gap!)
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 37.2 }, gridRoi, lanes, 0.7), null);
+  assert.equal(sanitizeSettings({ freeTabSpellGapRatio: 0.62 }).freeTabSpellGapRatio, 0.62);
   // Outside grid -> null
   assert.equal(resolveFreeClickSpell({ xPct: 10, yPct: 31.5 }, gridRoi, lanes), null);
 

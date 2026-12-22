@@ -706,6 +706,86 @@
       color: var(--muted);
       width: 100%;
     }
+
+    .gap-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.025);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .gap-slider-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .gap-slider-row strong {
+      min-width: 38px;
+      text-align: right;
+      color: #8be0ff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .grid-preview-stage {
+      position: relative;
+      display: inline-block;
+      margin: 4px auto 0;
+      border-radius: 6px;
+      overflow: visible;
+    }
+
+    .grid-preview-stage img {
+      display: block;
+      max-height: 220px;
+      width: auto;
+      max-width: 100%;
+      border-radius: 4px;
+    }
+
+    .preview-grid-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .preview-grid-lane {
+      height: var(--lane-pct, 14.79%);
+      flex: 0 0 var(--lane-pct, 14.79%);
+      position: relative;
+      border-top: 1.5px solid rgba(76, 201, 240, 0.95);
+      border-bottom: 1.5px solid rgba(76, 201, 240, 0.95);
+      background: rgba(76, 201, 240, 0.10);
+    }
+
+    .preview-grid-lane::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      border-top: 1px dashed rgba(255, 209, 102, 0.9);
+    }
+
+    .preview-grid-lane span {
+      position: absolute;
+      left: calc(100% + 6px);
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px;
+      font-weight: 800;
+      color: #8be0ff;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -825,12 +905,26 @@
         <div class="roi-action-row">
           <div class="roi-action-meta">
             <span class="roi-action-title">Tab 적 스펠 5×2 영역 (무료 클릭 모드 필수)</span>
-            <span class="roi-action-coords" id="gridRoiSummary">X 58% · Y 30% · 4% × 36%</span>
+            <span class="roi-action-coords" id="gridRoiSummary">X 58% · Y 30% · 4% × 36% · 빈칸 44%</span>
           </div>
           <button type="button" class="primary" id="pickGridRoiBtn">🖱 5초 후 고정·드래그</button>
         </div>
-        <div class="roi-preview-box" id="gridPreviewBox">
-          <img id="gridPreviewImg" alt="Tab 적 스펠 영역 미리보기">
+        <div class="gap-slider-row">
+          <span>포지션 사이 빈칸 비율</span>
+          <input type="range" id="freeTabSpellGapSlider" min="0" max="100" step="1" value="44">
+          <strong id="freeTabSpellGapValue">44%</strong>
+        </div>
+        <div class="roi-preview-box" id="gridPreviewBox" style="text-align: center;">
+          <div class="grid-preview-stage" id="gridPreviewStage">
+            <img id="gridPreviewImg" alt="Tab 적 스펠 영역 미리보기">
+            <div class="preview-grid-overlay" id="previewGridOverlay">
+              <div class="preview-grid-lane"><span>TOP</span></div>
+              <div class="preview-grid-lane"><span>JUG</span></div>
+              <div class="preview-grid-lane"><span>MID</span></div>
+              <div class="preview-grid-lane"><span>ADC</span></div>
+              <div class="preview-grid-lane"><span>SUP</span></div>
+            </div>
+          </div>
           <div class="hint" id="gridPreviewResult"></div>
         </div>
       </div>
@@ -1615,6 +1709,10 @@
       $("multiPingWindowSec").addEventListener("input", updateMultiPingUI);
       $("multiPingDeductSec").addEventListener("input", updateMultiPingUI);
       $("pickGridRoiBtn").addEventListener("click", () => runDragPickRoi("grid"));
+      $("freeTabSpellGapSlider").addEventListener("input", () => {
+        updateGapPreviewVisual();
+        updateRoiSummaries();
+      });
 
       $("voiceHotkeyBtn").addEventListener("click", () => startHotkeyCapture());
       $("voiceTranscribeModel").addEventListener("change", updateCostPreview);
@@ -1791,6 +1889,9 @@
       $("gridRoiY").value = gridRoi.yPct;
       $("gridRoiW").value = gridRoi.wPct;
       $("gridRoiH").value = gridRoi.hPct;
+      const gapPct = Math.round((Number.isFinite(Number(settings.freeTabSpellGapRatio)) ? Number(settings.freeTabSpellGapRatio) : 0.44) * 100);
+      $("freeTabSpellGapSlider").value = String(Math.max(0, Math.min(100, gapPct)));
+      updateGapPreviewVisual();
 
       $("multiPingEnabled").checked = settings.multiPingEnabled !== false;
       $("multiPingCount").value = String(settings.multiPingCount || 2);
@@ -1837,16 +1938,32 @@
         : `같은 스펠을 ${$("multiPingWindowSec").value || 5}초 이내 ${n}번 연속 찍으면 이미 ${$("multiPingDeductSec").value || 10}초 지난 상태로 등록됩니다.`;
     }
 
+    function readGapRatioFromForm() {
+      const pct = Number($("freeTabSpellGapSlider")?.value ?? 44);
+      return Math.max(0, Math.min(1, Math.round(pct) / 100));
+    }
+
+    function updateGapPreviewVisual() {
+      const ratio = readGapRatioFromForm();
+      const pct = Math.round(ratio * 100);
+      if ($("freeTabSpellGapValue")) $("freeTabSpellGapValue").textContent = `${pct}%`;
+      const lanePct = (100 / (5 + 4 * ratio)).toFixed(2);
+      if ($("previewGridOverlay")) {
+        $("previewGridOverlay").style.setProperty("--lane-pct", `${lanePct}%`);
+      }
+    }
+
     function updateRoiSummaries() {
       const chat = readRoiFromForm();
       const tip = readTooltipRoiFromForm();
       const grid = readGridRoiFromForm();
+      const gapPct = Math.round(readGapRatioFromForm() * 100);
       const chatEl = $("chatRoiSummary");
       const tipEl = $("tipRoiSummary");
       const gridEl = $("gridRoiSummary");
       if (chatEl) chatEl.textContent = `X ${chat.xPct}% · Y ${chat.yPct}% · ${chat.wPct}% × ${chat.hPct}%`;
       if (tipEl) tipEl.textContent = `X ${tip.xPct}% · Y ${tip.yPct}% · ${tip.wPct}% × ${tip.hPct}%`;
-      if (gridEl) gridEl.textContent = `X ${grid.xPct}% · Y ${grid.yPct}% · ${grid.wPct}% × ${grid.hPct}%`;
+      if (gridEl) gridEl.textContent = `X ${grid.xPct}% · Y ${grid.yPct}% · ${grid.wPct}% × ${grid.hPct}% · 빈칸 ${gapPct}%`;
     }
 
     function readRoiFromForm() {
@@ -1894,7 +2011,8 @@
         label,
         initialRoi,
         prepareMode: isTooltip || isGrid,
-        gridMode: isGrid ? "5x2" : ""
+        gridMode: isGrid ? "5x2" : "",
+        gapRatio: isGrid ? readGapRatioFromForm() : undefined
       });
       if (!res?.ok || !res.roi) return;
 
@@ -1916,11 +2034,18 @@
         $("gridRoiY").value = res.roi.yPct;
         $("gridRoiW").value = res.roi.wPct;
         $("gridRoiH").value = res.roi.hPct;
+        if (Number.isFinite(Number(res.gapRatio))) {
+          $("freeTabSpellGapSlider").value = String(Math.round(Number(res.gapRatio) * 100));
+          updateGapPreviewVisual();
+        }
         updateRoiSummaries();
         if (res.preview?.jpegBase64) {
           $("gridPreviewBox").classList.add("visible");
           $("gridPreviewImg").src = `data:image/jpeg;base64,${res.preview.jpegBase64}`;
-          $("gridPreviewResult").textContent = `Tab 5×2 스펠 영역 선택 완료 (${res.preview.width}×${res.preview.height})`;
+          const autoNote = res.autoDetectedGap
+            ? ` · 빈칸 비율 ${Math.round(Number(res.gapRatio) * 100)}% 자동 맞춤됨 (슬라이더로 미세 조절 가능)`
+            : " · 위 슬라이더로 파란 칸을 아이콘에 딱 맞게 조절하세요";
+          $("gridPreviewResult").textContent = `Tab 5×2 스펠 영역 선택 완료 (${res.preview.width}×${res.preview.height})${autoNote}`;
         }
       } else {
         $("roiX").value = res.roi.xPct;
@@ -2027,7 +2152,8 @@
         multiPingCount: Number($("multiPingCount").value || 2),
         multiPingWindowSec: Number($("multiPingWindowSec").value || 5),
         multiPingDeductSec: Number($("multiPingDeductSec").value ?? 10),
-        freeTabSpellGridRoi: readGridRoiFromForm()
+        freeTabSpellGridRoi: readGridRoiFromForm(),
+        freeTabSpellGapRatio: readGapRatioFromForm()
       };
 
       const res = await window.overlayAPI.saveSettings(payload);
