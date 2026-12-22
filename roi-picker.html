@@ -167,6 +167,7 @@
       inset: 0;
       display: none;
       flex-direction: column;
+      justify-content: space-between;
       pointer-events: none;
     }
 
@@ -174,14 +175,14 @@
       display: flex;
     }
 
+    /* Exact measured LoL Tab scoreboard proportions: 5 pairs (70 each) + 4 dark gaps (31 each) = 474 */
     .grid-lane {
-      flex: 1;
+      height: 14.77%;
+      flex: 0 0 14.77%;
       position: relative;
-      border-bottom: 1.5px solid rgba(76, 201, 240, 0.9);
-    }
-
-    .grid-lane:last-child {
-      border-bottom: 0;
+      border-top: 1.5px solid rgba(76, 201, 240, 0.95);
+      border-bottom: 1.5px solid rgba(76, 201, 240, 0.95);
+      background: rgba(76, 201, 240, 0.08);
     }
 
     .grid-lane::after {
@@ -190,7 +191,7 @@
       left: 0;
       right: 0;
       top: 50%;
-      border-top: 1px dashed rgba(255, 209, 102, 0.8);
+      border-top: 1px dashed rgba(255, 209, 102, 0.85);
     }
 
     .grid-lane-tag {
@@ -284,7 +285,7 @@
     }
 
     let inPrepare = startInPrepare;
-    let countdownSec = 10;
+    let countdownSec = 5;
     let frozenReady = false;
     let dragging = false;
     let startX = 0;
@@ -295,21 +296,21 @@
     function updateGuideMode() {
       document.body.classList.toggle("prepare-mode", inPrepare);
       if (inPrepare) {
-        const urgentCls = countdownSec <= 3 ? " urgent" : "";
+        const urgentCls = countdownSec <= 2 ? " urgent" : "";
         guideMsg.innerHTML = `<span class="countdown-num${urgentCls}">${countdownSec}초</span> 후 화면 자동 고정 — 지금 롤에서 Tab + 마우스로 화면을 띄워두세요!`;
         guideSub.textContent = "자동 캡처 대기 중";
         prepareBtn.style.display = "none";
       } else if (frozenReady) {
         guideMsg.textContent = gridMode === "5x2"
-          ? "화면이 고정되었습니다! 상대 5명 스펠 아이콘(위·아래 10칸)을 드래그로 감싸세요"
+          ? "화면이 고정되었습니다! TOP 첫 스펠 맨 위 ~ SUP 마지막 스펠 맨 아래까지 드래그하세요 (빈칸 자동 계산)"
           : "화면이 고정되었습니다! 이제 Tab에서 손을 떼고 영역을 드래그하세요";
         guideSub.textContent = "Esc / 우클릭 취소";
-        prepareBtn.textContent = "10초 후 다시 고정";
+        prepareBtn.textContent = "5초 후 다시 고정";
         prepareBtn.style.display = "inline-block";
       } else {
         guideMsg.textContent = "원하는 영역을 마우스로 드래그하세요";
         guideSub.textContent = "Esc / 우클릭 취소";
-        prepareBtn.textContent = "10초 후 롤 화면 고정";
+        prepareBtn.textContent = "5초 후 롤 화면 고정";
         prepareBtn.style.display = "inline-block";
       }
     }
@@ -322,7 +323,7 @@
     prepareBtn.addEventListener("click", event => {
       event.stopPropagation();
       inPrepare = true;
-      countdownSec = 10;
+      countdownSec = 5;
       frozenReady = false;
       document.body.classList.remove("has-frozen");
       selectBox.style.display = "none";

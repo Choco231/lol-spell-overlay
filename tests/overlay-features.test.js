@@ -798,8 +798,14 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
   assert.equal(promoted[0].spellId, "SummonerFlash");
   assert.equal(promoted[0].chatTimestampSec, 670);
 
-  // 3) Free Click-Grid coordinate mapping respects rawSpells order and ignores JUG Smite
-  const gridRoi = { xPct: 58, yPct: 30, wPct: 4, hPct: 40 }; // each lane = 8% tall, each spell = 4% tall
+  // 3) Free Click-Grid coordinate mapping with exact measured LoL inter-lane gaps (5*70 + 4*31 = 474)
+  //    gridRoi y=30..70 (height=40%):
+  //    - TOP:  30.00..35.91 (mid 32.95)  | GAP: 35.91..38.52
+  //    - JUG:  38.52..44.43 (mid 41.48)  | GAP: 44.43..47.05
+  //    - MID:  47.05..52.95 (mid 50.00)  | GAP: 52.95..55.57
+  //    - ADC:  55.57..61.48 (mid 58.52)  | GAP: 61.48..64.09
+  //    - SUP:  64.09..70.00 (mid 67.05)
+  const gridRoi = { xPct: 58, yPct: 30, wPct: 4, hPct: 40 };
   const lanes = [
     { laneIndex: 0, present: true, spells: ["SummonerFlash", "SummonerTeleport"], rawSpells: ["SummonerFlash", "SummonerTeleport"], hasInspiration: false, exactCosmic: null },
     { laneIndex: 1, present: true, spells: ["SummonerFlash", "TopQuestTeleport"], rawSpells: ["SummonerSmite", "SummonerFlash"], hasInspiration: false, exactCosmic: null },
@@ -808,16 +814,20 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
     { laneIndex: 4, present: true, spells: ["SummonerFlash", "SummonerExhaust"], rawSpells: ["SummonerFlash", "SummonerExhaust"], hasInspiration: false, exactCosmic: null }
   ];
 
-  // TOP top spell (y=31%): Flash; TOP bottom spell (y=35%): Teleport
-  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 31 }, gridRoi, lanes)?.spellId, "SummonerFlash");
-  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 35 }, gridRoi, lanes)?.spellId, "SummonerTeleport");
-  // JUG top spell (y=39%): Smite -> ignored (null); JUG bottom spell (y=43%): Flash!
-  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 39 }, gridRoi, lanes), null);
-  const jugHit = resolveFreeClickSpell({ xPct: 60, yPct: 43 }, gridRoi, lanes);
+  // TOP spell 0 (y=31.5%) -> Flash; TOP spell 1 (y=34.5%) -> Teleport; dark gap between TOP & JUG (y=37.2%) -> null!
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 31.5 }, gridRoi, lanes)?.spellId, "SummonerFlash");
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 34.5 }, gridRoi, lanes)?.spellId, "SummonerTeleport");
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 37.2 }, gridRoi, lanes), null);
+  // JUG spell 0 (y=40.0%) -> Smite (ignored -> null); JUG spell 1 (y=43.0%) -> Flash!
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 40.0 }, gridRoi, lanes), null);
+  const jugHit = resolveFreeClickSpell({ xPct: 60, yPct: 43.0 }, gridRoi, lanes);
   assert.equal(jugHit?.laneIndex, 1);
   assert.equal(jugHit?.spellId, "SummonerFlash");
+  // SUP spell 0 (y=65.5%) -> Flash; SUP spell 1 (y=68.5%) -> Exhaust!
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 65.5 }, gridRoi, lanes)?.spellId, "SummonerFlash");
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 68.5 }, gridRoi, lanes)?.spellId, "SummonerExhaust");
   // Outside grid -> null
-  assert.equal(resolveFreeClickSpell({ xPct: 10, yPct: 31 }, gridRoi, lanes), null);
+  assert.equal(resolveFreeClickSpell({ xPct: 10, yPct: 31.5 }, gridRoi, lanes), null);
 
   // 4) Free Click mode end-to-end: 0 Vision API calls, supports n=1 instant & n=2 multi-click + 10s deduct!
   let visionCalls = 0;
@@ -839,19 +849,19 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
     onCommandsDetected: payload => emitted.push(payload)
   });
 
-  // n=2: 1st click on MID Flash (y=47%) -> no emit yet; 2nd click -> emits with 10s deduct!
-  mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 47 } });
+  // n=2: 1st click on MID Flash (y=48.5%) -> no emit yet; 2nd click -> emits with 10s deduct!
+  mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 48.5 } });
   assert.equal(emitted.length, 0);
-  mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 47 } });
+  mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 48.5 } });
   assert.equal(emitted.length, 1);
   assert.equal(emitted[0].source, "free-click");
   assert.equal(emitted[0].commands[0].laneIndex, 2);
   assert.equal(emitted[0].commands[0].spellId, "SummonerFlash");
   assert.ok(Date.now() - emitted[0].commands[0].startedAtMs >= 9500);
 
-  // Switch to n=1: 1 click on SUP Exhaust (y=67%) -> instant emit with ~0s deduct!
+  // Switch to n=1: 1 click on SUP Exhaust (y=68.5%) -> instant emit with ~0s deduct!
   modeSettings = { ...modeSettings, multiPingCount: 1 };
-  mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 67 } });
+  mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 68.5 } });
   assert.equal(emitted.length, 2);
   assert.equal(emitted[1].commands[0].laneIndex, 4);
   assert.equal(emitted[1].commands[0].spellId, "SummonerExhaust");

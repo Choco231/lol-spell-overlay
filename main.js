@@ -63,7 +63,7 @@ async function freezeRoiPickerScreen() {
   }
 }
 
-function armRoiPickerPrepareMode(win, delaySec = 10) {
+function armRoiPickerPrepareMode(win, delaySec = 5) {
   unregisterRoiPickerShortcuts();
   if (!win || win.isDestroyed()) return;
 
@@ -73,7 +73,7 @@ function armRoiPickerPrepareMode(win, delaySec = 10) {
     win.showInactive();
   } catch {}
 
-  let remaining = Math.max(1, Math.round(Number(delaySec) || 10));
+  let remaining = Math.max(1, Math.round(Number(delaySec) || 5));
   const emitTick = () => {
     if (!win || win.isDestroyed()) return;
     try {
