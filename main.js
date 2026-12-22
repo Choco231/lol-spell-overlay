@@ -771,13 +771,14 @@ ipcMain.handle("overlay:get-settings", () => {
 ipcMain.handle("overlay:save-settings", (_event, partial) => {
   const prevRiotKey = currentSettings.riotApiKey;
   const prevRiotRegion = currentSettings.riotRegion;
+  const prevLiveEnabled = currentSettings.liveClientEnabled;
   currentSettings = settingsStore.save(partial);
   registerDynamicHotkeys();
   syncAutoCaptureWatchers();
 
   if (prevRiotKey !== currentSettings.riotApiKey || prevRiotRegion !== currentSettings.riotRegion) {
     liveClientMonitor.resetRiotLookup();
-  } else if (currentSettings.liveClientEnabled) {
+  } else if (prevLiveEnabled !== currentSettings.liveClientEnabled || currentSettings.liveClientEnabled) {
     liveClientMonitor.pollOnce();
   }
 

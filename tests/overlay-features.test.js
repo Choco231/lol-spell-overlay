@@ -878,4 +878,47 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
   assert.equal(sanitizeSettings({}).freeClickWindowSec, 3);
   assert.equal(sanitizeSettings({}).freeClickDeductSec, 3);
   mgr.stopAll();
+
+  // 5) Riot Local API disabled (liveClientEnabled: false) -> Free Click mode still works with manual slots!
+  let manualOcrCalls = 0;
+  const manualEmitted = [];
+  const manualMgr = createAutoCaptureManager({
+    getSettings: () => ({
+      liveClientEnabled: false,
+      autoCaptureEnabled: true,
+      detectionMode: "free-click",
+      freeTabSpellGridRoi: gridRoi,
+      cosmicTooltipEnabled: true,
+      freeClickCount: 2,
+      freeClickWindowSec: 3,
+      freeClickDeductSec: 3
+    }),
+    getLiveState: () => ({ connected: false, disabled: true, isAram: false, lanes: [], allies: [] }),
+    captureWorker: {
+      captureRoi: async () => null,
+      ocrBase64: async () => { manualOcrCalls += 1; return { available: true, lines: [] }; },
+      resetDiff: async () => {}
+    },
+    analyzeFn: async () => ({ events: [] }),
+    onCommandsDetected: payload => manualEmitted.push(payload)
+  });
+
+  // 2 clicks on MID upper spell (y=48.5%) -> emits manual laneIndex=2, slotIndex=0, spellId=null!
+  manualMgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 48.5 } });
+  assert.equal(manualEmitted.length, 0);
+  manualMgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 48.5 } });
+  assert.equal(manualEmitted.length, 1);
+  assert.equal(manualEmitted[0].commands[0].laneIndex, 2);
+  assert.equal(manualEmitted[0].commands[0].slotIndex, 0);
+  assert.equal(manualEmitted[0].commands[0].spellId, null);
+  assert.ok(Date.now() - manualEmitted[0].commands[0].startedAtMs >= 2500);
+
+  // JUG lower slot click (y=43.0%) with Live API off -> maps cleanly to JUG manual slotIndex=0 (never TopQuestTeleport slot 1!)
+  manualMgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 43.0 } });
+  manualMgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 43.0 } });
+  assert.equal(manualEmitted.length, 2);
+  assert.equal(manualEmitted[1].commands[0].laneIndex, 1);
+  assert.equal(manualEmitted[1].commands[0].slotIndex, 0);
+  assert.equal(manualOcrCalls, 0);
+  manualMgr.stopAll();
 });

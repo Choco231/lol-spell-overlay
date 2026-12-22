@@ -607,6 +607,11 @@
       gap: 18px;
     }
 
+    label.check.is-disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
     .mode-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -814,8 +819,9 @@
       </div>
 
       <div class="check-list">
+        <label class="check"><input type="checkbox" id="liveClientEnabled"> 라이엇 로컬 API 연동 (적 스펠·쿨감신·강화텔·우통 후보 자동 인식 · 끄면 셀프)</label>
         <label class="check"><input type="checkbox" id="autoCaptureEnabled"> <span id="autoCaptureEnabledLabel">스펠 핑(Tab+좌클릭) 시 적 스펠 자동 기록 사용</span></label>
-        <label class="check"><input type="checkbox" id="cosmicTooltipEnabled"> 게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (영감 트리만 · 로컬 OCR 0원)</label>
+        <label class="check" id="cosmicTooltipLabel"><input type="checkbox" id="cosmicTooltipEnabled"> <span id="cosmicTooltipLabelText">게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (영감 트리만 · 로컬 OCR 0원)</span></label>
       </div>
 
       <!-- AI 모드 전용: 1번 찍으면 '사용' 필수, 조건 만족 시 '사용' 없이도 반영 -->
@@ -963,7 +969,7 @@
 
     <section class="section" style="padding: 12px 16px;">
       <div class="basic-options-row">
-        <label class="check"><input type="checkbox" id="closeOnAram"> 칼바람 나락(ARAM) 진입 시 자동 종료</label>
+        <label class="check" id="closeOnAramLabel"><input type="checkbox" id="closeOnAram"> <span id="closeOnAramLabelText">칼바람 나락(ARAM) 진입 시 자동 종료</span></label>
         <label class="check"><input type="checkbox" id="voiceBeep"> 시작/감지 알림음</label>
       </div>
     </section>
@@ -1118,11 +1124,11 @@
         <span class="hint" id="cosmicStatusHint"></span>
       </div>
 
+      <div class="hint view-hidden" id="advLiveDisabledNote" style="color: #f3c46b; margin-top: 0; margin-bottom: 6px;">기본 설정에서 '라이엇 로컬 API 연동'이 꺼져 있습니다. 스펠·우통·쿨감신은 오버레이에서 직접(셀프) 설정합니다.</div>
       <div class="check-list">
-        <label class="check"><input type="checkbox" id="liveClientEnabled"> Live Client API 연동 사용 (127.0.0.1:2999)</label>
-        <label class="check"><input type="checkbox" id="autoSpells"> 상대 스펠 · 강화 텔 자동 반영</label>
-        <label class="check"><input type="checkbox" id="autoIonian"> 아이오니아 장화(미드 퀘스트 '핏빛 명석함' +20 포함) 자동 반영</label>
-        <label class="check"><input type="checkbox" id="autoCosmicFromInspiration"> 영감(Inspiration) 룬 트리만으로 우통 미리 체크 (비추천 · 0~10분 툴팁 판별 사용 시 자동 무시)</label>
+        <label class="check" id="autoSpellsLabel"><input type="checkbox" id="autoSpells"> 상대 스펠 · 강화 텔 자동 반영</label>
+        <label class="check" id="autoIonianLabel"><input type="checkbox" id="autoIonian"> 아이오니아 장화(미드 퀘스트 '핏빛 명석함' +20 포함) 자동 반영</label>
+        <label class="check" id="autoCosmicFromInspirationLabel"><input type="checkbox" id="autoCosmicFromInspiration"> 영감(Inspiration) 룬 트리만으로 우통 미리 체크 (비추천 · 0~10분 툴팁 판별 사용 시 자동 무시)</label>
       </div>
 
       <div class="field-riot">
@@ -1514,7 +1520,8 @@
       const vModel = $("autoCaptureVisionModel").value;
       const vEffort = $("autoCaptureReasoningEffort").value;
       const bgPollSec = Number($("autoCaptureBackgroundPollSec").value || 0);
-      const cosmicTipOn = Boolean($("cosmicTooltipEnabled")?.checked);
+      const liveOn = Boolean($("liveClientEnabled")?.checked);
+      const cosmicTipOn = Boolean(liveOn && $("cosmicTooltipEnabled")?.checked);
       const bgFramesPerGame = bgPollSec > 0 ? Math.round((1800 / bgPollSec) * 0.85) : 0;
       const framesPerGame = 12 + bgFramesPerGame;
       const framesPerMonth = framesPerGame * 300;
@@ -1721,6 +1728,10 @@
 
       $("modeAiBtn").addEventListener("click", () => setDetectionMode("ai-vision"));
       $("modeFreeBtn").addEventListener("click", () => setDetectionMode("free-click"));
+      $("liveClientEnabled").addEventListener("change", () => {
+        updateLiveClientUI();
+        updateCostPreview();
+      });
       $("multiPingEnabled").addEventListener("change", updateMultiPingUI);
       $("multiPingCount").addEventListener("change", updateMultiPingUI);
       $("multiPingWindowSec").addEventListener("input", updateMultiPingUI);
@@ -1923,9 +1934,35 @@
       $("freeClickDeductSec").value = String(settings.freeClickDeductSec ?? 3);
 
       setDetectionMode(settings.detectionMode === "free-click" ? "free-click" : "ai-vision");
+      updateLiveClientUI();
       updateHotkeyButtons();
       updateRoiSummaries();
       updateCostPreview();
+    }
+
+    function updateLiveClientUI() {
+      const liveOn = Boolean($("liveClientEnabled").checked);
+      $("cosmicTooltipEnabled").disabled = !liveOn;
+      $("cosmicTooltipLabel").classList.toggle("is-disabled", !liveOn);
+      $("cosmicTooltipLabelText").textContent = liveOn
+        ? "게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (영감 트리만 · 로컬 OCR 0원)"
+        : "게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (라이엇 API 꺼짐 · 우통 셀프 설정)";
+
+      $("closeOnAram").disabled = !liveOn;
+      $("closeOnAramLabel").classList.toggle("is-disabled", !liveOn);
+      $("closeOnAramLabelText").textContent = liveOn
+        ? "칼바람 나락(ARAM) 진입 시 자동 종료"
+        : "칼바람 나락(ARAM) 진입 시 자동 종료 (라이엇 API 연동 시)";
+
+      ["autoSpells", "autoIonian", "autoCosmicFromInspiration"].forEach(id => {
+        $(id).disabled = !liveOn;
+        $(`${id}Label`).classList.toggle("is-disabled", !liveOn);
+      });
+      $("advLiveDisabledNote").classList.toggle("view-hidden", liveOn);
+
+      $("freeModeBadge").textContent = liveOn
+        ? "✓ 완전 무료 모드 (월 0원 · AI API 키 불필요) — 라이엇 로컬 API로 스펠·신발·강화텔 자동 인식 + Tab 클릭 위치로 0.001초 즉시 체크! (탑 퀘스트 텔은 오버레이에서 직접 클릭)"
+        : "✓ 완전 무료 · 셀프 모드 (월 0원 · 라이엇 API 미사용) — 스펠·우통·쿨감신은 오버레이에서 직접(셀프) 설정 + Tab 클릭 위치로 0.001초 즉시 체크!";
     }
 
     let currentDetectionMode = "ai-vision";
@@ -2229,8 +2266,10 @@
 
       if (!live?.connected) {
         badge.classList.remove("connected");
-        badgeText.textContent = live?.disabled ? "API 꺼짐" : "게임 대기 중";
-        roster.innerHTML = `<div class="hint">롤 인게임에 진입하면 상대 5명 챔피언·스펠·아이오니아·룬 상태가 여기에 표시됩니다.</div>`;
+        badgeText.textContent = live?.disabled ? "API 꺼짐 (셀프)" : "게임 대기 중";
+        roster.innerHTML = live?.disabled
+          ? `<div class="hint">라이엇 로컬 API 연동이 꺼져 있습니다. 적 스펠·우통·쿨감신은 오버레이에서 직접(셀프) 설정합니다.</div>`
+          : `<div class="hint">롤 인게임에 진입하면 상대 5명 챔피언·스펠·아이오니아·룬 상태가 여기에 표시됩니다.</div>`;
         return;
       }
 

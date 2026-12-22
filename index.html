@@ -1037,7 +1037,7 @@
     function updateLiveIndicator() {
       if (!liveDot) return;
       liveDot.classList.toggle("connected", liveState.connected && !autoCaptureState.active);
-      liveDot.classList.toggle("watching", liveState.connected && autoCaptureState.active);
+      liveDot.classList.toggle("watching", autoCaptureState.active);
       if (liveState.connected) {
         const gt = currentGameTimeSeconds() || 0;
         const m = Math.floor(gt / 60);
@@ -1412,6 +1412,16 @@
       if (!Number.isInteger(laneIndex) || laneIndex < 0 || laneIndex > 4) return null;
       const row = state.slots[laneIndex];
       if (!Array.isArray(row)) return null;
+
+      // Manual (Live API disabled) Free-Click fallback: map directly by slotIndex
+      if (!spellId && Number.isInteger(cmd?.slotIndex)) {
+        const targetSlot = laneIndex === 1 ? 0 : cmd.slotIndex;
+        const slot = row[targetSlot];
+        if (slot?.id && slot.id !== TOP_QUEST_TELEPORT_ID) {
+          return { rowIndex: laneIndex, slotIndex: targetSlot };
+        }
+        return null;
+      }
 
       const directSlot = row.findIndex(slot => slot?.id === spellId);
       if (directSlot >= 0) return { rowIndex: laneIndex, slotIndex: directSlot };
