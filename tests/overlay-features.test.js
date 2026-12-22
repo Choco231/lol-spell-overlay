@@ -25,6 +25,7 @@ const {
 } = require("../lib/auto-capture-manager");
 const {
   parseTooltipOcr,
+  inferModifiersFromCooldown,
   extractChatMessageBody,
   matchLastPingedEnemyFromChatOcr,
   resolveLocalCosmicFromOcr
@@ -880,8 +881,10 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
   assert.equal(sanitizeSettings({}).freeClickDeductSec, 3);
   mgr.stopAll();
 
-  // 5) Riot Local API disabled (liveClientEnabled: false) -> Free Click mode still works with manual slots!
+  // 5) Riot Local API disabled (liveClientEnabled: false) -> Free Click mode still works with manual slots
+  //    AND local Windows OCR detects Cosmic, Ionian/Crimson boots, and TOP Unleashed TP from tooltip seconds!
   let manualOcrCalls = 0;
+  let mockTooltipLines = ["점멸", "재사용 대기시간 234초"];
   const manualEmitted = [];
   const manualMgr = createAutoCaptureManager({
     getSettings: () => ({
@@ -890,36 +893,143 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
       detectionMode: "free-click",
       freeTabSpellGridRoi: gridRoi,
       cosmicTooltipEnabled: true,
+      cosmicTooltipRoi: { xPct: 68, yPct: 48, wPct: 32, hPct: 36 },
       freeClickCount: 2,
-      freeClickWindowSec: 3,
+      freeClickWindowSec: 5,
       freeClickDeductSec: 3
     }),
     getLiveState: () => ({ connected: false, disabled: true, isAram: false, lanes: [], allies: [] }),
     captureWorker: {
-      captureRoi: async () => null,
-      ocrBase64: async () => { manualOcrCalls += 1; return { available: true, lines: [] }; },
+      captureRoi: async () => ({ changed: true, jpegBase64: "TIP_IMG", capturedAt: Date.now() }),
+      ocrBase64: async () => { manualOcrCalls += 1; return { available: true, lines: mockTooltipLines }; },
       resetDiff: async () => {}
     },
     analyzeFn: async () => ({ events: [] }),
     onCommandsDetected: payload => manualEmitted.push(payload)
   });
 
-  // 2 clicks on MID upper spell (y=48.5%) -> emits manual laneIndex=2, slotIndex=0, spellId=null!
+  // 2 clicks on MID upper spell (y=48.5%) -> emits manual laneIndex=2, slotIndex=0, spellId=null
+  // AND local OCR runs ONCE (throttled on 2nd rapid click) and detects Ionian(+10) + Cosmic(+18) from 234s!
   manualMgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 48.5 } });
-  assert.equal(manualEmitted.length, 0);
   manualMgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 48.5 } });
-  assert.equal(manualEmitted.length, 1);
-  assert.equal(manualEmitted[0].commands[0].laneIndex, 2);
-  assert.equal(manualEmitted[0].commands[0].slotIndex, 0);
-  assert.equal(manualEmitted[0].commands[0].spellId, null);
-  assert.ok(Date.now() - manualEmitted[0].commands[0].startedAtMs >= 2500);
+  await new Promise(r => setTimeout(r, 40));
+  const clickEvt = manualEmitted.find(e => e.source === "free-click");
+  const modEvt = manualEmitted.find(e => e.source === "local-ocr");
+  assert.ok(clickEvt);
+  assert.equal(clickEvt.commands[0].laneIndex, 2);
+  assert.equal(clickEvt.commands[0].slotIndex, 0);
+  assert.equal(clickEvt.commands[0].spellId, null);
+  assert.ok(Date.now() - clickEvt.commands[0].startedAtMs >= 2500);
+  assert.equal(manualOcrCalls, 1);
+  assert.ok(modEvt);
+  assert.equal(modEvt.modifierUpdates[0].laneIndex, 2);
+  assert.equal(modEvt.modifierUpdates[0].hasCosmic, true);
+  assert.equal(modEvt.modifierUpdates[0].ionian, true);
+  assert.equal(modEvt.modifierUpdates[0].crimsonLucidity, false);
 
   // JUG lower slot click (y=43.0%) with Live API off -> maps cleanly to JUG manual slotIndex=0 (never TopQuestTeleport slot 1!)
+  // Tooltip says 273s Flash -> detects Ionian(+10), Cosmic=false!
+  mockTooltipLines = ["점멸", "재사용 대기시간 272.7초"];
   manualMgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 43.0 } });
   manualMgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 43.0 } });
-  assert.equal(manualEmitted.length, 2);
-  assert.equal(manualEmitted[1].commands[0].laneIndex, 1);
-  assert.equal(manualEmitted[1].commands[0].slotIndex, 0);
-  assert.equal(manualOcrCalls, 0);
+  await new Promise(r => setTimeout(r, 40));
+  const jugClick = manualEmitted.filter(e => e.source === "free-click")[1];
+  const jugMod = manualEmitted.filter(e => e.source === "local-ocr")[1];
+  assert.equal(jugClick.commands[0].laneIndex, 1);
+  assert.equal(jugClick.commands[0].slotIndex, 0);
+  assert.equal(jugMod.modifierUpdates[0].laneIndex, 1);
+  assert.equal(jugMod.modifierUpdates[0].ionian, true);
+  assert.equal(jugMod.modifierUpdates[0].hasCosmic, false);
+
+  // TOP Teleport click (y=34.5%) with tooltip "강력 순간이동 · 218초" -> detects Unleashed TP + Ionian(+10), Cosmic=false!
+  mockTooltipLines = ["강력 순간이동", "재사용 대기시간 218초"];
+  manualMgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 34.5 } });
+  await new Promise(r => setTimeout(r, 40));
+  const topMod = manualEmitted.filter(e => e.source === "local-ocr")[2];
+  assert.equal(topMod.modifierUpdates[0].laneIndex, 0);
+  assert.equal(topMod.modifierUpdates[0].unleashed, true);
+  assert.equal(topMod.modifierUpdates[0].ionian, true);
+  assert.equal(topMod.modifierUpdates[0].hasCosmic, false);
   manualMgr.stopAll();
+});
+
+test("inferModifiersFromCooldown uniquely distinguishes Cosmic, Ionian, Crimson Lucidity, and TOP Unleashed TP across all spells", () => {
+  // MID Flash (all 6 states: 300, 273, 254, 250, 234, 217)
+  assert.deepEqual(
+    (({ hasCosmic, ionian, crimsonLucidity }) => ({ hasCosmic, ionian, crimsonLucidity }))(
+      inferModifiersFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 300 })
+    ),
+    { hasCosmic: false, ionian: false, crimsonLucidity: false }
+  );
+  assert.deepEqual(
+    (({ hasCosmic, ionian, crimsonLucidity }) => ({ hasCosmic, ionian, crimsonLucidity }))(
+      inferModifiersFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 273 })
+    ),
+    { hasCosmic: false, ionian: true, crimsonLucidity: false }
+  );
+  assert.deepEqual(
+    (({ hasCosmic, ionian, crimsonLucidity }) => ({ hasCosmic, ionian, crimsonLucidity }))(
+      inferModifiersFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 254 })
+    ),
+    { hasCosmic: true, ionian: false, crimsonLucidity: false }
+  );
+  assert.deepEqual(
+    (({ hasCosmic, ionian, crimsonLucidity }) => ({ hasCosmic, ionian, crimsonLucidity }))(
+      inferModifiersFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 250 })
+    ),
+    { hasCosmic: false, ionian: true, crimsonLucidity: true }
+  );
+  assert.deepEqual(
+    (({ hasCosmic, ionian, crimsonLucidity }) => ({ hasCosmic, ionian, crimsonLucidity }))(
+      inferModifiersFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 234 })
+    ),
+    { hasCosmic: true, ionian: true, crimsonLucidity: false }
+  );
+  assert.deepEqual(
+    (({ hasCosmic, ionian, crimsonLucidity }) => ({ hasCosmic, ionian, crimsonLucidity }))(
+      inferModifiersFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 217 })
+    ),
+    { hasCosmic: true, ionian: true, crimsonLucidity: true }
+  );
+
+  // Ambiguous middle value (252s midway between 250 and 254.2) & remaining CD (112s) -> rejected!
+  assert.equal(inferModifiersFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 252 }), null);
+  assert.equal(inferModifiersFromCooldown({ laneIndex: 2, spellId: "SummonerFlash", observedCooldownSec: 112 }), null);
+
+  // TOP Teleport (all 8 states: normal 300/273/254/234 vs unleashed 240/218/203/188 — even WITHOUT text hint!)
+  const topTpCases = [
+    [300, false, false, false],
+    [273, false, true, false],
+    [254, false, false, true],
+    [240, true, false, false],
+    [234, false, true, true],
+    [218, true, true, false],
+    [203, true, false, true],
+    [188, true, true, true]
+  ];
+  for (const [sec, unleashed, ionian, hasCosmic] of topTpCases) {
+    const res = inferModifiersFromCooldown({ laneIndex: 0, spellId: "SummonerTeleport", observedCooldownSec: sec });
+    assert.ok(res, `TOP TP ${sec}s should resolve`);
+    assert.equal(res.unleashed, unleashed, `TOP TP ${sec}s unleashed`);
+    assert.equal(res.ionian, ionian, `TOP TP ${sec}s ionian`);
+    assert.equal(res.hasCosmic, hasCosmic, `TOP TP ${sec}s cosmic`);
+  }
+
+  // Ignite/Barrier (180 base) & Exhaust/Heal (240 base) with Ionian / Crimson / Cosmic
+  const midIgnCrimson = inferModifiersFromCooldown({ laneIndex: 2, spellId: "SummonerDot", observedCooldownSec: 150 });
+  assert.equal(midIgnCrimson.crimsonLucidity, true);
+  assert.equal(midIgnCrimson.hasCosmic, false);
+
+  const midIgnBoth = inferModifiersFromCooldown({ laneIndex: 2, spellId: "SummonerDot", observedCooldownSec: 130 });
+  assert.equal(midIgnBoth.crimsonLucidity, true);
+  assert.equal(midIgnBoth.hasCosmic, true);
+
+  const adcHealIonian = inferModifiersFromCooldown({ laneIndex: 3, spellId: "SummonerHeal", observedCooldownSec: 218 });
+  assert.equal(adcHealIonian.ionian, true);
+  assert.equal(adcHealIonian.hasCosmic, false);
+
+  // parseTooltipOcr handles decimal seconds (272.7 -> 273), whole minutes (4분 -> 240), and unleashed text
+  assert.equal(parseTooltipOcr(["점멸", "재사용 대기시간 272.7초"]).observedCooldownSec, 273);
+  assert.equal(parseTooltipOcr(["강력 순간이동", "재사용 대기시간 4분"]).observedCooldownSec, 240);
+  assert.equal(parseTooltipOcr(["강력 순간이동", "재사용 대기시간 4분"]).isUnleashedText, true);
 });

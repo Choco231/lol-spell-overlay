@@ -954,7 +954,7 @@
 
       <div class="roi-action-row" style="margin-top: 8px;">
         <div class="roi-action-meta">
-          <span class="roi-action-title">스펠 쿨 툴팁 영역 (0~10분 우통 판별용)</span>
+          <span class="roi-action-title" id="tipRoiTitle">스펠 쿨 툴팁 영역 (0~10분 우통 판별용)</span>
           <span class="roi-action-coords" id="tipRoiSummary">X 68% · Y 48% · 32% × 36%</span>
         </div>
         <button type="button" class="primary" id="pickTooltipRoiBtn">🖱 5초 후 고정·드래그</button>
@@ -1942,11 +1942,21 @@
 
     function updateLiveClientUI() {
       const liveOn = Boolean($("liveClientEnabled").checked);
-      $("cosmicTooltipEnabled").disabled = !liveOn;
-      $("cosmicTooltipLabel").classList.toggle("is-disabled", !liveOn);
-      $("cosmicTooltipLabelText").textContent = liveOn
-        ? "게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (영감 트리만 · 로컬 OCR 0원)"
-        : "게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (라이엇 API 꺼짐 · 우통 셀프 설정)";
+      const isFree = currentDetectionMode === "free-click";
+      // Free mode local Windows OCR works ALL game long even with Riot API OFF (detects Cosmic, Boots, Unleashed TP from seconds!)
+      const tipDisabled = !isFree && !liveOn;
+      $("cosmicTooltipEnabled").disabled = tipDisabled;
+      $("cosmicTooltipLabel").classList.toggle("is-disabled", tipDisabled);
+      $("cosmicTooltipLabelText").textContent = isFree
+        ? "Tab 스펠 쿨 툴팁으로 우통·쿨감신·강화텔 자동 판별 (로컬 OCR 0원 · 전 구간)"
+        : (liveOn
+            ? "게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (영감 트리만 · 로컬 OCR 0원)"
+            : "게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (라이엇 API 꺼짐 · 우통 셀프 설정)");
+      if ($("tipRoiTitle")) {
+        $("tipRoiTitle").textContent = isFree
+          ? "스펠 쿨 툴팁 영역 (우통·쿨감신·강화텔 판별용)"
+          : "스펠 쿨 툴팁 영역 (0~10분 우통 판별용)";
+      }
 
       $("closeOnAram").disabled = !liveOn;
       $("closeOnAramLabel").classList.toggle("is-disabled", !liveOn);
@@ -1961,8 +1971,8 @@
       $("advLiveDisabledNote").classList.toggle("view-hidden", liveOn);
 
       $("freeModeBadge").textContent = liveOn
-        ? "✓ 완전 무료 모드 (월 0원 · AI API 키 불필요) — 라이엇 로컬 API로 스펠·신발·강화텔 자동 인식 + Tab 클릭 위치로 0.001초 즉시 체크! (탑 퀘스트 텔은 오버레이에서 직접 클릭)"
-        : "✓ 완전 무료 · 셀프 모드 (월 0원 · 라이엇 API 미사용) — 스펠·우통·쿨감신은 오버레이에서 직접(셀프) 설정 + Tab 클릭 위치로 0.001초 즉시 체크!";
+        ? "✓ 완전 무료 모드 (월 0원 · AI API 키 불필요) — 라이엇 로컬 API + 툴팁 로컬 OCR(우통·쿨감신·강화텔) + Tab 클릭 위치 0.001초 즉시 체크!"
+        : "✓ 완전 무료 · 라이엇 API 미사용 (월 0원) — 스펠은 셀프 설정 · 툴팁 로컬 OCR로 우통·쿨감신·강화텔 자동 판별 + Tab 클릭 즉시 체크!";
     }
 
     let currentDetectionMode = "ai-vision";
@@ -1981,6 +1991,7 @@
       $("autoCaptureEnabledLabel").textContent = isFree
         ? "Tab+좌클릭 위치로 적 스펠 자동 기록 사용 (무료 · API 키 불필요)"
         : "스펠 핑(Tab+좌클릭) 시 채팅창 스샷으로 적 스펠 자동 기록 사용";
+      updateLiveClientUI();
       updateMultiPingUI();
     }
 

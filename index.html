@@ -931,7 +931,8 @@
     const manualOverrides = {
       mods: new Set(),
       slots: new Set(),
-      cosmicAutoApplied: new Set()
+      cosmicAutoApplied: new Set(),
+      ocrStickyMods: new Set()
     };
 
     const voiceRecorder = {
@@ -991,18 +992,20 @@
       });
       window.overlayAPI.onAutoCaptureCommands(payload => {
         const cosmicLabels = applyCosmicUpdates(payload?.cosmicUpdates || []);
+        const modLabels = applyModifierUpdates(payload?.modifierUpdates || []);
+        const allModLabels = [...cosmicLabels, ...modLabels];
         const commands = Array.isArray(payload?.commands) ? payload.commands : [];
         if (commands.length > 0) {
           applyVoiceCommands(commands, payload?.transcript || "", {
             source: payload?.source || "vision",
-            extraLabels: cosmicLabels
+            extraLabels: allModLabels
           });
-        } else if (cosmicLabels.length > 0) {
+        } else if (allModLabels.length > 0) {
           playVoiceTone(980, 75);
           saveState();
           renderBoard();
           publishSharedState();
-          showToast(`🔎 ${cosmicLabels.join(", ")}`, false, 2600);
+          showToast(`🔎 ${allModLabels.join(", ")}`, false, 2600);
         }
       });
     }
@@ -1083,6 +1086,7 @@
         manualOverrides.mods.clear();
         manualOverrides.slots.clear();
         manualOverrides.cosmicAutoApplied.clear();
+        manualOverrides.ocrStickyMods.clear();
         // Reset previous game's active cooldowns and lane modifiers on new game start
         state.slots.forEach(row => {
           row.forEach(slot => {
@@ -1138,19 +1142,22 @@
           const observedIonian = Boolean(lane.ionian);
           const observedCrimson = Boolean(lane.crimsonLucidity);
           const keepStickyAdcIonian =
-            rowIndex === 3
+            (rowIndex === 3 || manualOverrides.ocrStickyMods.has(`${rowIndex}:ionian`))
             && state.mods[rowIndex].ionian
             && !observedIonian
             && !lane.hasOtherBoots;
 
+          if (lane.hasOtherBoots) {
+            manualOverrides.ocrStickyMods.delete(`${rowIndex}:ionian`);
+          }
+
           const nextIonian = keepStickyAdcIonian ? true : observedIonian;
           const nextCrimson = keepStickyAdcIonian
             ? Boolean(state.mods[rowIndex].crimsonLucidity)
-            : observedCrimson;
+            : (observedCrimson || (manualOverrides.ocrStickyMods.has(`${rowIndex}:crimson`) && nextIonian));
 
           if (state.mods[rowIndex].ionian !== nextIonian || Boolean(state.mods[rowIndex].crimsonLucidity) !== nextCrimson) {
-            state.mods[rowIndex].ionian = nextIonian;
-            state.mods[rowIndex].crimsonLucidity = nextCrimson;
+            updateLaneModifiers(rowIndex, { ionian: nextIonian, crimsonLucidity: nextCrimson });
             changed = true;
           }
         }
@@ -1434,13 +1441,29 @@
       return null;
     }
 
-    function setLaneCosmic(laneIndex, nextCosmic) {
+    function updateLaneModifiers(laneIndex, patch = {}) {
       const mods = state.mods[laneIndex];
       if (!mods) return false;
-      const nextVal = Boolean(nextCosmic);
-      if (Boolean(mods.cosmic) === nextVal) return false;
 
-      // Collect every active cooling spell affected by this lane's Cosmic Insight
+      const nextCosmic = typeof patch.cosmic === "boolean" ? patch.cosmic : Boolean(mods.cosmic);
+      const nextCrimson = typeof patch.crimsonLucidity === "boolean" ? patch.crimsonLucidity : Boolean(mods.crimsonLucidity);
+      const nextIonian = nextCrimson
+        ? true
+        : (typeof patch.ionian === "boolean" ? patch.ionian : Boolean(mods.ionian));
+      const nextUnleashed = (laneIndex === 0 && typeof patch.unleashed === "boolean")
+        ? patch.unleashed
+        : Boolean(mods.unleashed);
+
+      if (
+        Boolean(mods.cosmic) === nextCosmic
+        && Boolean(mods.ionian) === nextIonian
+        && Boolean(mods.crimsonLucidity) === nextCrimson
+        && Boolean(mods.unleashed) === nextUnleashed
+      ) {
+        return false;
+      }
+
+      // Collect every active cooling spell affected by this lane's modifiers
       // (including TopQuestTeleport at row 1 slot 1 when laneIndex === 0)
       const affectedSlots = [];
       const row = state.slots[laneIndex];
@@ -1470,7 +1493,10 @@
         }
       }
 
-      mods.cosmic = nextVal;
+      mods.cosmic = nextCosmic;
+      mods.ionian = nextIonian;
+      mods.crimsonLucidity = nextCrimson;
+      if (laneIndex === 0) mods.unleashed = nextUnleashed;
 
       // Retroactively apply exact cooldown difference to all active timers for this lane
       for (const item of affectedSlots) {
@@ -1487,6 +1513,10 @@
       return true;
     }
 
+    function setLaneCosmic(laneIndex, nextCosmic) {
+      return updateLaneModifiers(laneIndex, { cosmic: Boolean(nextCosmic) });
+    }
+
     function applyCosmicUpdates(cosmicUpdates) {
       if (!Array.isArray(cosmicUpdates) || cosmicUpdates.length === 0) return [];
       const labels = [];
@@ -1498,6 +1528,62 @@
         manualOverrides.cosmicAutoApplied.add(idx);
         setLaneCosmic(idx, nextVal);
         labels.push(`${LANES[idx]} 우통${nextVal ? "O" : "X"}(${item.observedCooldownSec}s)`);
+      }
+      return labels;
+    }
+
+    function applyModifierUpdates(modifierUpdates) {
+      if (!Array.isArray(modifierUpdates) || modifierUpdates.length === 0) return [];
+      const labels = [];
+      for (const item of modifierUpdates) {
+        const idx = Number(item?.laneIndex);
+        if (!Number.isInteger(idx) || idx < 0 || idx > 4 || !state.mods[idx]) continue;
+        const cur = state.mods[idx];
+        const patch = {};
+        const parts = [];
+
+        if (typeof item.hasCosmic === "boolean" && !manualOverrides.mods.has(`${idx}:cosmic`)) {
+          const firstConfirm = !manualOverrides.cosmicAutoApplied.has(idx);
+          manualOverrides.cosmicAutoApplied.add(idx);
+          if (Boolean(cur.cosmic) !== item.hasCosmic) {
+            patch.cosmic = item.hasCosmic;
+            parts.push(`우통${item.hasCosmic ? "O" : "X"}`);
+          } else if (firstConfirm && item.hasCosmic) {
+            parts.push("우통O");
+          }
+        }
+
+        if (typeof item.ionian === "boolean" && !manualOverrides.mods.has(`${idx}:ionian`)) {
+          const nextCrimson = Boolean(item.crimsonLucidity);
+          const nextIonian = nextCrimson ? true : item.ionian;
+          if (nextIonian) {
+            manualOverrides.ocrStickyMods.add(`${idx}:ionian`);
+          } else {
+            manualOverrides.ocrStickyMods.delete(`${idx}:ionian`);
+          }
+          if (nextCrimson) {
+            manualOverrides.ocrStickyMods.add(`${idx}:crimson`);
+          } else {
+            manualOverrides.ocrStickyMods.delete(`${idx}:crimson`);
+          }
+          if (Boolean(cur.ionian) !== nextIonian || Boolean(cur.crimsonLucidity) !== nextCrimson) {
+            patch.ionian = nextIonian;
+            patch.crimsonLucidity = nextCrimson;
+            parts.push(nextCrimson ? "핏빛명석함(+20)" : (nextIonian ? "쿨감신O" : "쿨감신X"));
+          }
+        }
+
+        if (idx === 0 && typeof item.unleashed === "boolean" && !manualOverrides.mods.has("0:unleashed")) {
+          if (Boolean(cur.unleashed) !== item.unleashed) {
+            patch.unleashed = item.unleashed;
+            parts.push(`강화텔${item.unleashed ? "O" : "X"}`);
+          }
+        }
+
+        const changed = updateLaneModifiers(idx, patch);
+        if (changed || parts.length > 0) {
+          labels.push(`${LANES[idx]} ${parts.join("·")}(${item.observedCooldownSec}s)`);
+        }
       }
       return labels;
     }
