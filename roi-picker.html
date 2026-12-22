@@ -308,20 +308,20 @@
       document.body.classList.toggle("prepare-mode", inPrepare);
       if (inPrepare) {
         const urgentCls = countdownSec <= 2 ? " urgent" : "";
-        guideMsg.innerHTML = `<span class="countdown-num${urgentCls}">${countdownSec}초</span> 후 화면 자동 고정 — 지금 롤에서 Tab + 마우스로 화면을 띄워두세요!`;
-        guideSub.textContent = "자동 캡처 대기 중";
+        guideMsg.innerHTML = `<span class="countdown-num${urgentCls}">${countdownSec}초</span> 후 고정 — 롤에서 Tab 화면을 띄워두세요`;
+        guideSub.textContent = "대기 중";
         prepareBtn.style.display = "none";
       } else if (frozenReady) {
         guideMsg.textContent = gridMode === "5x2"
-          ? `화면 고정됨! TOP 첫 스펠 맨 위 ~ SUP 마지막 스펠 맨 아래 드래그 (마우스 휠로 빈칸 ${Math.round(currentGapRatio * 100)}% 조절)`
-          : "화면이 고정되었습니다! 이제 Tab에서 손을 떼고 영역을 드래그하세요";
+          ? `TOP 첫 스펠 ~ SUP 마지막 스펠 드래그 · 휠로 간격 조절 (${Math.round(currentGapRatio * 100)}%)`
+          : "영역을 드래그하세요";
         guideSub.textContent = "Esc / 우클릭 취소";
-        prepareBtn.textContent = "5초 후 다시 고정";
+        prepareBtn.textContent = "5초 후 재고정";
         prepareBtn.style.display = "inline-block";
       } else {
-        guideMsg.textContent = "원하는 영역을 마우스로 드래그하세요";
+        guideMsg.textContent = "영역을 드래그하세요";
         guideSub.textContent = "Esc / 우클릭 취소";
-        prepareBtn.textContent = "5초 후 롤 화면 고정";
+        prepareBtn.textContent = "5초 후 화면 고정";
         prepareBtn.style.display = "inline-block";
       }
     }
