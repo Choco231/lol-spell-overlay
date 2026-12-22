@@ -11,52 +11,125 @@
       width: 100vw;
       height: 100vh;
       overflow: hidden;
-      background: rgba(0, 0, 0, 0.30);
+      background: rgba(0, 0, 0, 0.28);
       cursor: crosshair;
       font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+    }
+
+    body.prepare-mode {
+      background: transparent !important;
+      cursor: default;
     }
 
     body.dragging {
       background: transparent;
     }
 
+    .frozen-bg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: fill;
+      display: none;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    body.has-frozen .frozen-bg {
+      display: block;
+    }
+
+    .frozen-dim {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.30);
+      display: none;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    body.has-frozen:not(.dragging) .frozen-dim {
+      display: block;
+    }
+
     .guide-bar {
       position: fixed;
-      top: 18px;
+      top: 16px;
       left: 50%;
       transform: translateX(-50%);
-      padding: 9px 18px;
+      padding: 9px 16px;
       border-radius: 999px;
-      background: rgba(8, 13, 24, 0.92);
-      border: 1px solid rgba(76, 201, 240, 0.65);
+      background: rgba(8, 13, 24, 0.94);
+      border: 1.5px solid rgba(76, 201, 240, 0.72);
       color: #eef5ff;
       font-size: 13px;
       font-weight: 700;
-      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
-      pointer-events: none;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      gap: 10px;
       white-space: nowrap;
-      z-index: 30;
+      z-index: 40;
+    }
+
+    body.prepare-mode .guide-bar {
+      border-color: rgba(255, 209, 102, 0.9);
+      pointer-events: none;
     }
 
     .guide-bar .accent {
       color: #4cc9f0;
-      margin-right: 6px;
+    }
+
+    body.prepare-mode .guide-bar .accent {
+      color: #ffd166;
     }
 
     .guide-bar .sub {
       color: #9bb1cc;
       font-weight: 500;
-      margin-left: 8px;
       font-size: 12px;
+    }
+
+    .guide-bar kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 209, 102, 0.6);
+      background: rgba(255, 209, 102, 0.16);
+      color: #ffe399;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .guide-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 209, 102, 0.65);
+      background: rgba(255, 209, 102, 0.16);
+      color: #ffe399;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .guide-btn:hover {
+      background: rgba(255, 209, 102, 0.3);
     }
 
     .prev-box {
       position: fixed;
-      border: 1.5px dashed rgba(255, 209, 102, 0.72);
+      border: 1.5px dashed rgba(255, 209, 102, 0.78);
       background: rgba(255, 209, 102, 0.06);
       pointer-events: none;
-      z-index: 10;
+      z-index: 15;
       display: none;
+    }
+
+    body.prepare-mode .prev-box {
+      display: none !important;
     }
 
     .prev-box-tag {
@@ -65,7 +138,7 @@
       left: 0;
       padding: 2px 6px;
       border-radius: 4px;
-      background: rgba(14, 20, 32, 0.88);
+      background: rgba(14, 20, 32, 0.9);
       color: #ffd166;
       font-size: 11px;
       font-weight: 700;
@@ -76,10 +149,57 @@
       position: fixed;
       display: none;
       border: 2px solid #4cc9f0;
-      background: rgba(76, 201, 240, 0.08);
+      background: rgba(76, 201, 240, 0.06);
       box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42), 0 0 14px rgba(76, 201, 240, 0.45);
       pointer-events: none;
-      z-index: 20;
+      z-index: 25;
+      overflow: visible;
+    }
+
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      pointer-events: none;
+    }
+
+    .select-box.show-grid .grid-overlay {
+      display: flex;
+    }
+
+    .grid-lane {
+      flex: 1;
+      position: relative;
+      border-bottom: 1.5px solid rgba(76, 201, 240, 0.9);
+    }
+
+    .grid-lane:last-child {
+      border-bottom: 0;
+    }
+
+    .grid-lane::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      border-top: 1px dashed rgba(255, 209, 102, 0.8);
+    }
+
+    .grid-lane-tag {
+      position: absolute;
+      right: calc(100% + 5px);
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(6, 12, 22, 0.92);
+      border: 1px solid rgba(76, 201, 240, 0.65);
+      color: #8be0ff;
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
     }
 
     .dims-badge {
@@ -94,36 +214,62 @@
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       pointer-events: none;
-      z-index: 30;
+      z-index: 35;
       white-space: nowrap;
     }
   </style>
 </head>
 <body>
-  <div class="guide-bar">
+  <img class="frozen-bg" id="frozenBg" alt="">
+  <div class="frozen-dim"></div>
+
+  <div class="guide-bar" id="guideBar">
     <span class="accent" id="titleTag">[영역 선택]</span>
-    <span>원하는 영역을 마우스로 드래그하세요</span>
-    <span class="sub">Esc / 우클릭 취소</span>
+    <span id="guideMsg">원하는 영역을 마우스로 드래그하세요</span>
+    <button type="button" class="guide-btn" id="prepareBtn" style="display: none;">롤에서 Tab·마우스 띄운 후 고정</button>
+    <span class="sub" id="guideSub">Esc / 우클릭 취소</span>
   </div>
+
   <div class="prev-box" id="prevBox"><span class="prev-box-tag">기존 영역</span></div>
-  <div class="select-box" id="selectBox"></div>
+  <div class="select-box" id="selectBox">
+    <div class="grid-overlay">
+      <div class="grid-lane"><span class="grid-lane-tag">TOP</span></div>
+      <div class="grid-lane"><span class="grid-lane-tag">JUG</span></div>
+      <div class="grid-lane"><span class="grid-lane-tag">MID</span></div>
+      <div class="grid-lane"><span class="grid-lane-tag">ADC</span></div>
+      <div class="grid-lane"><span class="grid-lane-tag">SUP</span></div>
+    </div>
+  </div>
   <div class="dims-badge" id="dimsBadge"></div>
 
   <script>
     const params = new URLSearchParams(window.location.search);
     const label = params.get("label") || "영역 선택";
+    const startInPrepare = params.get("prepare") === "1";
+    const gridMode = params.get("grid") || "";
+
+    const frozenBg = document.getElementById("frozenBg");
     const titleTag = document.getElementById("titleTag");
+    const guideMsg = document.getElementById("guideMsg");
+    const guideSub = document.getElementById("guideSub");
+    const prepareBtn = document.getElementById("prepareBtn");
     const prevBox = document.getElementById("prevBox");
     const selectBox = document.getElementById("selectBox");
     const dimsBadge = document.getElementById("dimsBadge");
 
     titleTag.textContent = `[${label}]`;
+    if (gridMode === "5x2") {
+      selectBox.classList.add("show-grid");
+    }
 
     const initX = Number(params.get("xPct"));
     const initY = Number(params.get("yPct"));
     const initW = Number(params.get("wPct"));
     const initH = Number(params.get("hPct"));
-    if (Number.isFinite(initX) && Number.isFinite(initY) && Number.isFinite(initW) && Number.isFinite(initH) && initW > 0 && initH > 0) {
+    const hasInitBox =
+      Number.isFinite(initX) && Number.isFinite(initY) && Number.isFinite(initW) && Number.isFinite(initH)
+      && initW > 0 && initH > 0;
+    if (hasInitBox) {
       prevBox.style.left = `${initX}%`;
       prevBox.style.top = `${initY}%`;
       prevBox.style.width = `${initW}%`;
@@ -131,11 +277,61 @@
       prevBox.style.display = "block";
     }
 
+    let inPrepare = startInPrepare;
+    let frozenReady = false;
     let dragging = false;
     let startX = 0;
     let startY = 0;
     let curX = 0;
     let curY = 0;
+
+    function updateGuideMode() {
+      document.body.classList.toggle("prepare-mode", inPrepare);
+      if (inPrepare) {
+        guideMsg.innerHTML = `롤 화면에서 <kbd>Tab</kbd> + 마우스로 화면을 띄운 뒤 <kbd>Space</kbd> 또는 <kbd>F9</kbd> 를 눌러 고정하세요`;
+        guideSub.textContent = "Esc 취소";
+        prepareBtn.style.display = "none";
+      } else if (frozenReady) {
+        guideMsg.textContent = gridMode === "5x2"
+          ? "화면이 고정되었습니다! 상대 5명 스펠 아이콘(위·아래 10칸)을 드래그로 감싸세요"
+          : "화면이 고정되었습니다! 이제 Tab에서 손을 떼고 영역을 드래그하세요";
+        guideSub.textContent = "Esc / 우클릭 취소";
+        prepareBtn.textContent = "다시 화면 띄우기";
+        prepareBtn.style.display = "inline-block";
+      } else {
+        guideMsg.textContent = "원하는 영역을 마우스로 드래그하세요";
+        guideSub.textContent = "Esc / 우클릭 취소";
+        prepareBtn.textContent = "롤에서 Tab·마우스 띄운 후 고정";
+        prepareBtn.style.display = "inline-block";
+      }
+    }
+
+    updateGuideMode();
+
+    prepareBtn.addEventListener("mousedown", event => {
+      event.stopPropagation();
+    });
+    prepareBtn.addEventListener("click", event => {
+      event.stopPropagation();
+      inPrepare = true;
+      frozenReady = false;
+      document.body.classList.remove("has-frozen");
+      selectBox.style.display = "none";
+      dimsBadge.style.display = "none";
+      updateGuideMode();
+      window.overlayAPI?.enterRoiPrepareMode();
+    });
+
+    window.overlayAPI?.onRoiPickerFrozen(payload => {
+      if (payload?.jpegBase64) {
+        frozenBg.src = `data:image/jpeg;base64,${payload.jpegBase64}`;
+        document.body.classList.add("has-frozen");
+        frozenReady = true;
+      }
+      inPrepare = false;
+      if (hasInitBox) prevBox.style.display = "block";
+      updateGuideMode();
+    });
 
     function round1(val) {
       return Math.round(val * 10) / 10;
@@ -149,6 +345,29 @@
       const width = Math.max(0, right - left);
       const height = Math.max(0, bottom - top);
       return { left, top, width, height };
+    }
+
+    function cropFrozenPreview(roi) {
+      if (!frozenReady || !frozenBg.naturalWidth || !frozenBg.naturalHeight) return null;
+      try {
+        const sx = Math.max(0, Math.round((roi.xPct / 100) * frozenBg.naturalWidth));
+        const sy = Math.max(0, Math.round((roi.yPct / 100) * frozenBg.naturalHeight));
+        const sw = Math.max(16, Math.min(frozenBg.naturalWidth - sx, Math.round((roi.wPct / 100) * frozenBg.naturalWidth)));
+        const sh = Math.max(16, Math.min(frozenBg.naturalHeight - sy, Math.round((roi.hPct / 100) * frozenBg.naturalHeight)));
+        const scale = sw > 640 ? 640 / sw : 1;
+        const dw = Math.max(16, Math.round(sw * scale));
+        const dh = Math.max(16, Math.round(sh * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = dw;
+        canvas.height = dh;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(frozenBg, sx, sy, sw, sh, 0, 0, dw, dh);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+        const jpegBase64 = dataUrl.replace(/^data:image\/jpeg;base64,/, "");
+        return { jpegBase64, width: dw, height: dh };
+      } catch {
+        return null;
+      }
     }
 
     function updateVisual() {
@@ -177,6 +396,8 @@
     }
 
     window.addEventListener("mousedown", event => {
+      if (inPrepare) return;
+      if (event.target.closest("#prepareBtn")) return;
       if (event.button === 2) {
         event.preventDefault();
         finish({ ok: false, canceled: true });
@@ -210,17 +431,20 @@
         document.body.classList.remove("dragging");
         selectBox.style.display = "none";
         dimsBadge.style.display = "none";
-        if (initW > 0 && initH > 0) prevBox.style.display = "block";
+        if (hasInitBox) prevBox.style.display = "block";
         return;
       }
       const xPct = Math.max(0, Math.min(95, round1((left / window.innerWidth) * 100)));
       const yPct = Math.max(0, Math.min(95, round1((top / window.innerHeight) * 100)));
-      const wPct = Math.max(4, Math.min(round1(100 - xPct), round1((width / window.innerWidth) * 100)));
+      const wPct = Math.max(2, Math.min(round1(100 - xPct), round1((width / window.innerWidth) * 100)));
       const hPct = Math.max(4, Math.min(round1(100 - yPct), round1((height / window.innerHeight) * 100)));
-      finish({ ok: true, roi: { xPct, yPct, wPct, hPct } });
+      const roi = { xPct, yPct, wPct, hPct };
+      const preview = cropFrozenPreview(roi);
+      finish({ ok: true, roi, preview });
     });
 
     window.addEventListener("contextmenu", event => {
+      if (inPrepare) return;
       event.preventDefault();
       finish({ ok: false, canceled: true });
     });

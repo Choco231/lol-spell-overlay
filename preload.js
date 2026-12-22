@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld("overlayAPI", {
   testVisionCapture: roi => ipcRenderer.invoke("overlay:test-vision-capture", roi),
   pickRoiRegion: options => ipcRenderer.invoke("overlay:pick-roi", options),
   submitRoiPick: result => ipcRenderer.send("overlay:roi-picker-result", result),
+  enterRoiPrepareMode: () => ipcRenderer.send("overlay:roi-picker-prepare"),
+  onRoiPickerFrozen: cb => onChannel("overlay:roi-picker-frozen", cb),
   setHotkeyCapture: active => ipcRenderer.send("overlay:set-hotkey-capture", Boolean(active)),
 
   onLiveState: cb => onChannel("overlay:live-state", cb),

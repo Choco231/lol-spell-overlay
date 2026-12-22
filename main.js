@@ -15,6 +15,75 @@ let mainWindow;
 let settingsWindow = null;
 let roiPickerWindow = null;
 let pendingRoiPickResolve = null;
+let roiPickerFreezeShortcuts = [];
+
+function unregisterRoiPickerShortcuts() {
+  for (const acc of roiPickerFreezeShortcuts) {
+    try { globalShortcut.unregister(acc); } catch {}
+  }
+  roiPickerFreezeShortcuts = [];
+}
+
+async function freezeRoiPickerScreen() {
+  unregisterRoiPickerShortcuts();
+  const win = roiPickerWindow;
+  if (!win || win.isDestroyed()) return;
+
+  // Hide the guide pill briefly so the frozen screenshot of LoL underneath is 100% unobstructed
+  try { win.setOpacity(0); } catch {}
+  await new Promise(r => setTimeout(r, 40));
+
+  let frame = null;
+  try {
+    frame = await screenCaptureWorker.captureRoi(
+      { xPct: 0, yPct: 0, wPct: 100, hPct: 100 },
+      { force: true, diffThreshold: 0, maxWidth: 1920 }
+    );
+  } catch (error) {
+    log(`roi picker freeze capture failed: ${error.message || error}`);
+  }
+
+  if (!win || win.isDestroyed()) return;
+  try {
+    win.setIgnoreMouseEvents(false);
+    win.setFocusable(true);
+    win.setOpacity(1);
+    win.show();
+    win.focus();
+    win.webContents.send("overlay:roi-picker-frozen", {
+      jpegBase64: frame?.jpegBase64 || "",
+      width: frame?.width || 0,
+      height: frame?.height || 0
+    });
+  } catch (error) {
+    log(`roi picker freeze restore failed: ${error.message || error}`);
+  }
+}
+
+function armRoiPickerPrepareMode(win) {
+  unregisterRoiPickerShortcuts();
+  if (!win || win.isDestroyed()) return;
+
+  try {
+    win.setIgnoreMouseEvents(true);
+    win.setFocusable(false);
+    win.showInactive();
+  } catch {}
+
+  const freezeKeys = ["Space", "F9"];
+  for (const key of freezeKeys) {
+    try {
+      if (globalShortcut.register(key, () => { freezeRoiPickerScreen(); })) {
+        roiPickerFreezeShortcuts.push(key);
+      }
+    } catch {}
+  }
+  try {
+    if (globalShortcut.register("Escape", () => { finishRoiPick({ ok: false, canceled: true }); })) {
+      roiPickerFreezeShortcuts.push("Escape");
+    }
+  } catch {}
+}
 let dragOffset = null;
 let windowDragTimer = null;
 let fixedWindowSize = null;
@@ -85,9 +154,9 @@ const autoCaptureManager = createAutoCaptureManager({
 });
 
 const multiKeyTriggerWatcher = createMultiKeyTriggerWatcher({
-  onTrigger: keyName => {
+  onTrigger: (keyName, meta) => {
     if (hotkeyCaptureActive) return;
-    autoCaptureManager.trigger(keyName);
+    autoCaptureManager.trigger(keyName, meta);
   },
   logger: log
 });
@@ -378,6 +447,7 @@ function openSettingsWindow() {
 }
 
 async function finishRoiPick(result) {
+  unregisterRoiPickerShortcuts();
   hotkeyCaptureActive = false;
   const resolve = pendingRoiPickResolve;
   pendingRoiPickResolve = null;
@@ -389,7 +459,7 @@ async function finishRoiPick(result) {
   }
 
   let finalResult = result || { ok: false, canceled: true };
-  if (finalResult.ok && finalResult.roi) {
+  if (finalResult.ok && finalResult.roi && !finalResult.preview?.jpegBase64) {
     // Wait briefly for the picker overlay to finish disappearing before snapping a clean preview
     await new Promise(r => setTimeout(r, 80));
     try {
@@ -433,10 +503,14 @@ function openRoiPickerWindow(options = {}) {
 
     const display = screen.getPrimaryDisplay();
     const { x, y, width, height } = display.bounds;
+    const startInPrepare = Boolean(options?.prepareMode);
 
     if (settingsWindow && !settingsWindow.isDestroyed() && settingsWindow.isVisible()) {
       settingsWindow.hide();
     }
+
+    // Pre-warm screen capture worker while user activates Tab/tooltip in LoL
+    screenCaptureWorker.warmUp();
 
     const win = new BrowserWindow({
       x,
@@ -450,7 +524,7 @@ function openRoiPickerWindow(options = {}) {
       minimizable: false,
       maximizable: false,
       fullscreenable: false,
-      focusable: true,
+      focusable: !startInPrepare,
       alwaysOnTop: true,
       skipTaskbar: true,
       hasShadow: false,
@@ -468,7 +542,9 @@ function openRoiPickerWindow(options = {}) {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 
     const query = {
-      label: String(options?.label || "영역 선택")
+      label: String(options?.label || "영역 선택"),
+      prepare: startInPrepare ? "1" : "0",
+      grid: String(options?.gridMode || "")
     };
     const initRoi = options?.initialRoi;
     if (initRoi && typeof initRoi === "object") {
@@ -479,6 +555,7 @@ function openRoiPickerWindow(options = {}) {
     }
 
     win.on("closed", () => {
+      unregisterRoiPickerShortcuts();
       if (roiPickerWindow === win) {
         roiPickerWindow = null;
       }
@@ -490,8 +567,12 @@ function openRoiPickerWindow(options = {}) {
     win.loadFile("roi-picker.html", { query })
       .then(() => {
         if (!win.isDestroyed()) {
-          win.show();
-          win.focus();
+          if (startInPrepare) {
+            armRoiPickerPrepareMode(win);
+          } else {
+            win.show();
+            win.focus();
+          }
         }
       })
       .catch(error => {
@@ -783,6 +864,12 @@ ipcMain.handle("overlay:pick-roi", (_event, options) => {
 
 ipcMain.on("overlay:roi-picker-result", (_event, result) => {
   finishRoiPick(result);
+});
+
+ipcMain.on("overlay:roi-picker-prepare", () => {
+  if (roiPickerWindow && !roiPickerWindow.isDestroyed()) {
+    armRoiPickerPrepareMode(roiPickerWindow);
+  }
 });
 
 ipcMain.on("overlay:set-hotkey-capture", (_event, active) => {

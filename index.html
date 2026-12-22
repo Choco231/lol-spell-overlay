@@ -1528,8 +1528,8 @@
           const nextRemaining = Math.ceil(nextDuration - (now - nextStartedAt) / 1000);
           // Skip already-expired earlier chat lines (e.g., Cosmic-reduced CD already finished)
           if (nextRemaining <= 0) continue;
-          // Do not overwrite an already-running timer with an earlier/duplicate Vision line
-          if (meta?.source === "vision" && getRemaining(slot) > 0) continue;
+          // Do not overwrite an already-running timer with an earlier/duplicate Vision or free-click event
+          if ((meta?.source === "vision" || meta?.source === "free-click") && getRemaining(slot) > 0) continue;
           slot.duration = nextDuration;
           slot.startedAt = nextStartedAt;
           appliedLabels.push(displayLabel);
@@ -1550,7 +1550,13 @@
       publishSharedState();
       const extraLabels = Array.isArray(meta?.extraLabels) ? meta.extraLabels : [];
       const allLabels = [...appliedLabels, ...extraLabels];
-      const prefix = meta?.source === "vision" ? "👁 " : meta?.source === "auto-voice" ? "🎙 " : "✓ ";
+      const prefix = meta?.source === "vision"
+        ? "👁 "
+        : meta?.source === "free-click"
+          ? "🖱 "
+          : meta?.source === "auto-voice"
+            ? "🎙 "
+            : "✓ ";
       const speedTag = Number.isFinite(meta?.latencyMs) ? ` (${(meta.latencyMs / 1000).toFixed(1)}s)` : "";
       showToast(`${prefix}${allLabels.join(" · ")}${speedTag}`, false, 2600);
     }

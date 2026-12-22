@@ -13,10 +13,16 @@ const { resolveTriggerEntries, buildMultiComboWatcherScript } = require("../lib/
 const {
   buildVisionPrompt,
   parseVisionSpellOutput,
+  parseVisionPingEvents,
   parseVisionTooltipCooldowns,
   inferCosmicFromCooldown
 } = require("../lib/vision-analyzer");
-const { createAutoCaptureDeduplicator, createAutoCaptureManager } = require("../lib/auto-capture-manager");
+const {
+  resolveFreeClickSpell,
+  extractRepeatedChatPingEvents,
+  createAutoCaptureDeduplicator,
+  createAutoCaptureManager
+} = require("../lib/auto-capture-manager");
 const {
   parseTooltipOcr,
   extractChatMessageBody,
@@ -770,5 +776,86 @@ test("local-cosmic-ocr resolves Cosmic Insight from tooltip cooldown + chat cham
   assert.equal(emitted[0].source, "local-ocr");
   assert.equal(emitted[0].cosmicUpdates[0].laneIndex, 2);
   assert.equal(emitted[0].cosmicUpdates[0].hasCosmic, true);
+  mgr.stopAll();
+});
+
+test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct and Free Click-Grid mode works with 0 API calls", async () => {
+  // 1) P: pings are stripped from used-spell parser and preserve duplicates within same shot
+  assert.equal(parseVisionSpellOutput("P:2F@11:20, P:2F@11:20").length, 0);
+  const pings = parseVisionPingEvents("P:2F@11:20, P:2F@11:20, P:4E@11:00, P:4E@11:12");
+  assert.equal(pings.length, 4);
+
+  // 2) n=2 within m=5s -> MID Flash (2 pings at 11:20, 0s apart) promoted with -10s deduct (680 -> 670),
+  //    while SUP Exhaust (12s apart > 5s) is NOT promoted!
+  const promoted = extractRepeatedChatPingEvents(pings, {
+    requiredCount: 2,
+    windowSec: 5,
+    deductSec: 10,
+    currentGameTimeSec: 685
+  });
+  assert.equal(promoted.length, 1);
+  assert.equal(promoted[0].laneIndex, 2);
+  assert.equal(promoted[0].spellId, "SummonerFlash");
+  assert.equal(promoted[0].chatTimestampSec, 670);
+
+  // 3) Free Click-Grid coordinate mapping respects rawSpells order and ignores JUG Smite
+  const gridRoi = { xPct: 58, yPct: 30, wPct: 4, hPct: 40 }; // each lane = 8% tall, each spell = 4% tall
+  const lanes = [
+    { laneIndex: 0, present: true, spells: ["SummonerFlash", "SummonerTeleport"], rawSpells: ["SummonerFlash", "SummonerTeleport"], hasInspiration: false, exactCosmic: null },
+    { laneIndex: 1, present: true, spells: ["SummonerFlash", "TopQuestTeleport"], rawSpells: ["SummonerSmite", "SummonerFlash"], hasInspiration: false, exactCosmic: null },
+    { laneIndex: 2, present: true, spells: ["SummonerFlash", "SummonerDot"], rawSpells: ["SummonerFlash", "SummonerDot"], hasInspiration: true, exactCosmic: null },
+    { laneIndex: 3, present: true, spells: ["SummonerFlash", "SummonerHeal"], rawSpells: ["SummonerFlash", "SummonerHeal"], hasInspiration: false, exactCosmic: null },
+    { laneIndex: 4, present: true, spells: ["SummonerFlash", "SummonerExhaust"], rawSpells: ["SummonerFlash", "SummonerExhaust"], hasInspiration: false, exactCosmic: null }
+  ];
+
+  // TOP top spell (y=31%): Flash; TOP bottom spell (y=35%): Teleport
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 31 }, gridRoi, lanes)?.spellId, "SummonerFlash");
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 35 }, gridRoi, lanes)?.spellId, "SummonerTeleport");
+  // JUG top spell (y=39%): Smite -> ignored (null); JUG bottom spell (y=43%): Flash!
+  assert.equal(resolveFreeClickSpell({ xPct: 60, yPct: 39 }, gridRoi, lanes), null);
+  const jugHit = resolveFreeClickSpell({ xPct: 60, yPct: 43 }, gridRoi, lanes);
+  assert.equal(jugHit?.laneIndex, 1);
+  assert.equal(jugHit?.spellId, "SummonerFlash");
+  // Outside grid -> null
+  assert.equal(resolveFreeClickSpell({ xPct: 10, yPct: 31 }, gridRoi, lanes), null);
+
+  // 4) Free Click mode end-to-end: 0 Vision API calls, supports n=1 instant & n=2 multi-click + 10s deduct!
+  let visionCalls = 0;
+  let modeSettings = {
+    autoCaptureEnabled: true,
+    detectionMode: "free-click",
+    freeTabSpellGridRoi: gridRoi,
+    cosmicTooltipEnabled: false,
+    multiPingCount: 2,
+    multiPingWindowSec: 5,
+    multiPingDeductSec: 10
+  };
+  const emitted = [];
+  const mgr = createAutoCaptureManager({
+    getSettings: () => modeSettings,
+    getLiveState: () => ({ connected: true, isAram: false, gameTime: 120, fetchedAt: Date.now(), lanes, allies: [] }),
+    captureWorker: { captureRoi: async () => null, resetDiff: async () => {} },
+    analyzeFn: async () => { visionCalls += 1; return { events: [] }; },
+    onCommandsDetected: payload => emitted.push(payload)
+  });
+
+  // n=2: 1st click on MID Flash (y=47%) -> no emit yet; 2nd click -> emits with 10s deduct!
+  mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 47 } });
+  assert.equal(emitted.length, 0);
+  mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 47 } });
+  assert.equal(emitted.length, 1);
+  assert.equal(emitted[0].source, "free-click");
+  assert.equal(emitted[0].commands[0].laneIndex, 2);
+  assert.equal(emitted[0].commands[0].spellId, "SummonerFlash");
+  assert.ok(Date.now() - emitted[0].commands[0].startedAtMs >= 9500);
+
+  // Switch to n=1: 1 click on SUP Exhaust (y=67%) -> instant emit with ~0s deduct!
+  modeSettings = { ...modeSettings, multiPingCount: 1 };
+  mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 67 } });
+  assert.equal(emitted.length, 2);
+  assert.equal(emitted[1].commands[0].laneIndex, 4);
+  assert.equal(emitted[1].commands[0].spellId, "SummonerExhaust");
+  assert.ok(Date.now() - emitted[1].commands[0].startedAtMs < 2000);
+  assert.equal(visionCalls, 0);
   mgr.stopAll();
 });

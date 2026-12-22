@@ -606,6 +606,106 @@
       align-items: center;
       gap: 18px;
     }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .mode-card {
+      text-align: left;
+      height: auto;
+      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      display: grid;
+      gap: 4px;
+      white-space: normal;
+      cursor: pointer;
+    }
+
+    .mode-card:hover {
+      border-color: rgba(76, 201, 240, 0.45);
+      background: rgba(76, 201, 240, 0.06);
+    }
+
+    .mode-card.active {
+      border-color: rgba(76, 201, 240, 0.85);
+      background: rgba(76, 201, 240, 0.13);
+      color: var(--text);
+      box-shadow: 0 0 0 1px rgba(76, 201, 240, 0.28) inset;
+    }
+
+    .mode-card.active.free-accent {
+      border-color: rgba(56, 224, 123, 0.85);
+      background: rgba(56, 224, 123, 0.12);
+      box-shadow: 0 0 0 1px rgba(56, 224, 123, 0.28) inset;
+    }
+
+    .mode-card-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .mode-card-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .free-badge {
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: rgba(56, 224, 123, 0.1);
+      border: 1px solid rgba(56, 224, 123, 0.35);
+      color: #c6ffe0;
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    .inline-rule {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.025);
+      font-size: 12px;
+      color: #dbe7f8;
+    }
+
+    .inline-rule input[type="number"] {
+      width: 48px;
+      height: 28px;
+      padding: 0 5px;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .inline-rule select {
+      width: auto;
+      min-width: 94px;
+      height: 28px;
+      padding: 0 24px 0 8px;
+      font-size: 12px;
+      text-align: left;
+    }
+
+    .inline-rule .muted-note {
+      font-size: 11px;
+      color: var(--muted);
+      width: 100%;
+    }
   </style>
 </head>
 <body>
@@ -618,83 +718,136 @@
   <div id="basicView">
     <section class="section">
       <div class="section-title">
-        <span>1. AI 자동 스펠 판독</span>
+        <span>1. 동작 모드 선택</span>
         <span class="hint" id="autoCapBadge">대기 중</span>
       </div>
 
+      <div class="mode-grid">
+        <button type="button" class="mode-card active" id="modeAiBtn" data-mode="ai-vision">
+          <span class="mode-card-title">🤖 AI 채팅 판독 모드</span>
+          <span class="mode-card-desc">채팅 스샷 자동 판독 · 팀원 핑·이전 스펠·탑 퀘스트 텔 모두 지원 (API 키 필요)</span>
+        </button>
+        <button type="button" class="mode-card free-accent" id="modeFreeBtn" data-mode="free-click">
+          <span class="mode-card-title">🆓 완전 무료 클릭 모드</span>
+          <span class="mode-card-desc">API 키 0개 · 월 0원 · 0.001초 즉시 반영 · Tab 클릭 위치로 판별 (탑 퀘 텔 수동)</span>
+        </button>
+      </div>
+
       <div class="check-list">
-        <label class="check"><input type="checkbox" id="autoCaptureEnabled"> 스펠 핑(Tab+좌클릭) 시 채팅창 스샷으로 적 스펠 자동 기록</label>
-        <label class="check"><input type="checkbox" id="cosmicTooltipEnabled"> 게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (영감 트리만)</label>
+        <label class="check"><input type="checkbox" id="autoCaptureEnabled"> <span id="autoCaptureEnabledLabel">스펠 핑(Tab+좌클릭) 시 적 스펠 자동 기록 사용</span></label>
+        <label class="check"><input type="checkbox" id="cosmicTooltipEnabled"> 게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (영감 트리만 · 로컬 OCR 0원)</label>
       </div>
 
-      <div class="field-two-col">
-        <div class="field">
-          <label for="openaiApiKey">OpenAI API 키 (영구 저장)</label>
-          <input type="password" id="openaiApiKey" placeholder="sk-...">
-        </div>
-        <div class="field">
-          <label for="geminiApiKey">Gemini API 키 (선택 · Gemini 모델용)</label>
-          <input type="password" id="geminiApiKey" placeholder="AIza... 또는 AQ....">
-        </div>
-      </div>
-
-      <div class="field">
-        <label for="autoCaptureVisionModel">화면 판독 AI 모델</label>
-        <select id="autoCaptureVisionModel">
-          <option value="openai:gpt-6.2-sol">1. OpenAI · gpt-6.2-sol | 정확도 최상 · 유료 (추천)</option>
-          <option value="openai:gpt-6-luna">2. OpenAI · gpt-6-luna | 정확도 상 · 초저가(유료)</option>
-          <option value="gemini:gemini-4-helium">3. Gemini · gemini-4-helium | 정확도 최상 · 무료(20회/일)</option>
-          <option value="openai:gpt-5.4-mini">4. OpenAI · gpt-5.4-mini | 정확도 중상(유료)</option>
-          <option value="gemini:gemini-3.5-flash-lite">5. Gemini · gemini-3.5-flash-lite | 빠름 · 무료(500회/일)</option>
+      <div class="inline-rule" id="multiPingRow">
+        <label class="check" id="multiPingToggleWrap" style="margin-right: 4px;"><input type="checkbox" id="multiPingEnabled"> '사용' 없는 일반 핑도</label>
+        <span id="freePingPrefix" class="view-hidden" style="font-weight: 600;">Tab 스펠 클릭 판정:</span>
+        <input type="number" id="multiPingWindowSec" min="1" max="30" value="5">
+        <span id="multiPingWindowLabel">초 이내</span>
+        <select id="multiPingCount">
+          <option value="1">1번 (즉시)</option>
+          <option value="2">2번 연속</option>
+          <option value="3">3번 연속</option>
+          <option value="4">4번 연속</option>
+          <option value="5">5번 연속</option>
         </select>
+        <span>찍으면 사용 · 쿨</span>
+        <input type="number" id="multiPingDeductSec" min="0" max="60" value="10">
+        <span>초 진행 적용</span>
+        <span class="muted-note" id="multiPingHint">예: 같은 스펠을 5초 이내 2번 연달아 찍으면 이미 10초 지난 상태로 자동 등록됩니다. (1번 선택 시 시간 제한·보정 없음)</span>
       </div>
 
-      <div class="cost-preview" id="visionCostPreview">
-        <div class="cost-line">
-          <span id="visionCallsLabel">화면 Vision 1회 / 1판 예상</span>
-          <strong id="visionUnitCostText">-</strong>
+      <!-- AI Vision 전용 설정 (무료 모드 선택 시 자동 숨김) -->
+      <div id="aiModeBlock">
+        <div class="field-two-col">
+          <div class="field">
+            <label for="openaiApiKey">OpenAI API 키 (영구 저장)</label>
+            <input type="password" id="openaiApiKey" placeholder="sk-...">
+          </div>
+          <div class="field">
+            <label for="geminiApiKey">Gemini API 키 (선택 · Gemini 모델용)</label>
+            <input type="password" id="geminiApiKey" placeholder="AIza... 또는 AQ....">
+          </div>
         </div>
-        <div class="cost-line">
-          <span>0~10분 우통 툴팁 판별 (로컬 OCR 0원 우선 · AI 백업 시 최대)</span>
-          <strong id="visionTooltipCostText">-</strong>
+
+        <div class="field">
+          <label for="autoCaptureVisionModel">화면 판독 AI 모델</label>
+          <select id="autoCaptureVisionModel">
+            <option value="openai:gpt-6.2-sol">1. OpenAI · gpt-6.2-sol | 정확도 최상 · 유료 (추천)</option>
+            <option value="openai:gpt-6-luna">2. OpenAI · gpt-6-luna | 정확도 상 · 초저가(유료)</option>
+            <option value="gemini:gemini-4-helium">3. Gemini · gemini-4-helium | 정확도 최상 · 무료(20회/일)</option>
+            <option value="openai:gpt-5.4-mini">4. OpenAI · gpt-5.4-mini | 정확도 중상(유료)</option>
+            <option value="gemini:gemini-3.5-flash-lite">5. Gemini · gemini-3.5-flash-lite | 빠름 · 무료(500회/일)</option>
+          </select>
         </div>
-        <div class="cost-total">
-          <span>월 예상 비용 (하루 10판 · 월 300판 기준)</span>
-          <span id="visionMonthlyCostText">-</span>
+
+        <div class="cost-preview" id="visionCostPreview">
+          <div class="cost-line">
+            <span id="visionCallsLabel">화면 Vision 1회 / 1판 예상</span>
+            <strong id="visionUnitCostText">-</strong>
+          </div>
+          <div class="cost-line">
+            <span>0~10분 우통 툴팁 판별 (로컬 OCR 0원 우선 · AI 백업 시 최대)</span>
+            <strong id="visionTooltipCostText">-</strong>
+          </div>
+          <div class="cost-total">
+            <span>월 예상 비용 (하루 10판 · 월 300판 기준)</span>
+            <span id="visionMonthlyCostText">-</span>
+          </div>
         </div>
+      </div>
+
+      <!-- 완전 무료 모드 안내 배지 -->
+      <div id="freeModeBadge" class="free-badge view-hidden">
+        ✓ 완전 무료 모드 (월 0원 · AI API 키 불필요) — 라이엇 로컬 API로 스펠·신발·강화텔 자동 인식 + Tab 클릭 위치로 0.001초 즉시 체크! (탑 퀘스트 텔은 오버레이에서 직접 클릭)
       </div>
     </section>
 
     <section class="section">
       <div class="section-title">
-        <span>2. 캡처 영역 지정 (마우스 드래그 2번)</span>
+        <span>2. 화면 영역 지정 (Tab으로 띄우고 Space로 고정 후 드래그)</span>
       </div>
 
-      <div class="roi-action-row">
-        <div class="roi-action-meta">
-          <span class="roi-action-title">채팅창 영역 (적 스펠 사용 판독)</span>
-          <span class="roi-action-coords" id="chatRoiSummary">X 0% · Y 54% · 36% × 36%</span>
+      <div id="chatRoiBasicWrap">
+        <div class="roi-action-row">
+          <div class="roi-action-meta">
+            <span class="roi-action-title">채팅창 영역 (적 스펠 사용 판독)</span>
+            <span class="roi-action-coords" id="chatRoiSummary">X 0% · Y 54% · 36% × 36%</span>
+          </div>
+          <button type="button" class="primary" id="pickChatRoiBtn">🖱 드래그 선택</button>
         </div>
-        <button type="button" class="primary" id="pickChatRoiBtn">🖱 드래그 선택</button>
-      </div>
-      <div class="roi-preview-box" id="roiPreviewBox">
-        <img id="roiPreviewImg" alt="채팅창 영역 미리보기">
-        <div class="hint" id="roiPreviewResult"></div>
+        <div class="roi-preview-box" id="roiPreviewBox">
+          <img id="roiPreviewImg" alt="채팅창 영역 미리보기">
+          <div class="hint" id="roiPreviewResult"></div>
+        </div>
       </div>
 
-      <div class="roi-action-row">
+      <div id="gridRoiBasicWrap" class="view-hidden">
+        <div class="roi-action-row">
+          <div class="roi-action-meta">
+            <span class="roi-action-title">Tab 적 스펠 5×2 영역 (무료 클릭 모드 필수)</span>
+            <span class="roi-action-coords" id="gridRoiSummary">X 58% · Y 30% · 4% × 36%</span>
+          </div>
+          <button type="button" class="primary" id="pickGridRoiBtn">🖱 Tab 띄우고 드래그</button>
+        </div>
+        <div class="roi-preview-box" id="gridPreviewBox">
+          <img id="gridPreviewImg" alt="Tab 적 스펠 영역 미리보기">
+          <div class="hint" id="gridPreviewResult"></div>
+        </div>
+      </div>
+
+      <div class="roi-action-row" style="margin-top: 8px;">
         <div class="roi-action-meta">
           <span class="roi-action-title">스펠 쿨 툴팁 영역 (0~10분 우통 판별용)</span>
           <span class="roi-action-coords" id="tipRoiSummary">X 68% · Y 48% · 32% × 36%</span>
         </div>
-        <button type="button" class="primary" id="pickTooltipRoiBtn">🖱 드래그 선택</button>
+        <button type="button" class="primary" id="pickTooltipRoiBtn">🖱 Tab 띄우고 드래그</button>
       </div>
       <div class="roi-preview-box" id="tooltipPreviewBox">
         <img id="tooltipPreviewImg" alt="툴팁 영역 미리보기">
         <div class="hint" id="tooltipPreviewResult"></div>
       </div>
 
-      <div class="hint">Tip: 롤 설정 → 인터페이스 → 채팅 → <b>타임스탬프 표시</b>를 켜두고, 화면은 <b>테두리 없음</b>을 권장합니다.</div>
+      <div class="hint">Tip: <b>Tab 띄우고 드래그</b>를 누르면 롤 화면을 조작할 수 있습니다. <b>Tab + 마우스</b>로 원하는 화면을 띄운 뒤 <b>Space(또는 F9)</b>를 누르면 화면이 멈춰 편하게 드래그할 수 있습니다.</div>
     </section>
 
     <section class="section" style="padding: 12px 16px;">
@@ -822,6 +975,28 @@
         <div class="roi-preview-box" id="advTooltipPreviewBox">
           <img id="advTooltipPreviewImg" alt="툴팁 영역 미리보기">
           <div class="hint" id="advTooltipPreviewResult"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>무료 모드 · Tab 적 스펠 5×2 그리드 정밀 좌표 (%)</label>
+        <div class="roi-grid">
+          <div>
+            <label for="gridRoiX">왼쪽 X%</label>
+            <input type="number" id="gridRoiX" min="0" max="96" step="0.5" value="58">
+          </div>
+          <div>
+            <label for="gridRoiY">위쪽 Y%</label>
+            <input type="number" id="gridRoiY" min="0" max="96" step="0.5" value="30">
+          </div>
+          <div>
+            <label for="gridRoiW">가로 W%</label>
+            <input type="number" id="gridRoiW" min="2" max="100" step="0.5" value="4">
+          </div>
+          <div>
+            <label for="gridRoiH">세로 H%</label>
+            <input type="number" id="gridRoiH" min="4" max="100" step="0.5" value="36">
+          </div>
         </div>
       </div>
     </section>
@@ -1429,9 +1604,17 @@
       $("toggleAdvancedBtn").addEventListener("click", () => setAdvancedMode(!advancedMode));
       $("backToBasicBtn").addEventListener("click", () => setAdvancedMode(false));
 
-      ["roiX", "roiY", "roiW", "roiH", "tipRoiX", "tipRoiY", "tipRoiW", "tipRoiH"].forEach(id => {
+      ["roiX", "roiY", "roiW", "roiH", "tipRoiX", "tipRoiY", "tipRoiW", "tipRoiH", "gridRoiX", "gridRoiY", "gridRoiW", "gridRoiH"].forEach(id => {
         $(id).addEventListener("input", updateRoiSummaries);
       });
+
+      $("modeAiBtn").addEventListener("click", () => setDetectionMode("ai-vision"));
+      $("modeFreeBtn").addEventListener("click", () => setDetectionMode("free-click"));
+      $("multiPingEnabled").addEventListener("change", updateMultiPingUI);
+      $("multiPingCount").addEventListener("change", updateMultiPingUI);
+      $("multiPingWindowSec").addEventListener("input", updateMultiPingUI);
+      $("multiPingDeductSec").addEventListener("input", updateMultiPingUI);
+      $("pickGridRoiBtn").addEventListener("click", () => runDragPickRoi("grid"));
 
       $("voiceHotkeyBtn").addEventListener("click", () => startHotkeyCapture());
       $("voiceTranscribeModel").addEventListener("change", updateCostPreview);
@@ -1603,18 +1786,67 @@
       $("tipRoiW").value = tipRoi.wPct;
       $("tipRoiH").value = tipRoi.hPct;
 
+      const gridRoi = settings.freeTabSpellGridRoi || { xPct: 58, yPct: 30, wPct: 4, hPct: 36 };
+      $("gridRoiX").value = gridRoi.xPct;
+      $("gridRoiY").value = gridRoi.yPct;
+      $("gridRoiW").value = gridRoi.wPct;
+      $("gridRoiH").value = gridRoi.hPct;
+
+      $("multiPingEnabled").checked = settings.multiPingEnabled !== false;
+      $("multiPingCount").value = String(settings.multiPingCount || 2);
+      $("multiPingWindowSec").value = String(settings.multiPingWindowSec || 5);
+      $("multiPingDeductSec").value = String(settings.multiPingDeductSec ?? 10);
+
+      setDetectionMode(settings.detectionMode === "free-click" ? "free-click" : "ai-vision");
       updateHotkeyButtons();
       updateRoiSummaries();
       updateCostPreview();
     }
 
+    let currentDetectionMode = "ai-vision";
+
+    function setDetectionMode(mode) {
+      currentDetectionMode = mode === "free-click" ? "free-click" : "ai-vision";
+      const isFree = currentDetectionMode === "free-click";
+      $("modeAiBtn").classList.toggle("active", !isFree);
+      $("modeFreeBtn").classList.toggle("active", isFree);
+      $("aiModeBlock").classList.toggle("view-hidden", isFree);
+      $("freeModeBadge").classList.toggle("view-hidden", !isFree);
+      $("chatRoiBasicWrap").classList.toggle("view-hidden", isFree);
+      $("gridRoiBasicWrap").classList.toggle("view-hidden", !isFree);
+      $("multiPingToggleWrap").classList.toggle("view-hidden", isFree);
+      $("freePingPrefix").classList.toggle("view-hidden", !isFree);
+      $("autoCaptureEnabledLabel").textContent = isFree
+        ? "Tab+좌클릭 위치로 적 스펠 자동 기록 사용 (무료 · API 키 불필요)"
+        : "스펠 핑(Tab+좌클릭) 시 채팅창 스샷으로 적 스펠 자동 기록 사용";
+      updateMultiPingUI();
+    }
+
+    function updateMultiPingUI() {
+      const isFree = currentDetectionMode === "free-click";
+      const enabled = isFree || $("multiPingEnabled").checked;
+      const n = Number($("multiPingCount").value || 2);
+      const isSingle = n <= 1;
+      $("multiPingCount").disabled = !enabled;
+      $("multiPingWindowSec").disabled = !enabled || isSingle;
+      $("multiPingDeductSec").disabled = !enabled || isSingle;
+      $("multiPingHint").textContent = isSingle
+        ? (isFree
+            ? "1번 클릭 선택: Tab 적 스펠을 1번만 클릭해도 즉시 쿨타임이 시작됩니다. (시간 제한·보정 없음)"
+            : "1번 선택: '사용'이 없는 일반 핑도 1번만 찍히면 즉시 등록됩니다. (시간 제한·보정 없음)")
+        : `같은 스펠을 ${$("multiPingWindowSec").value || 5}초 이내 ${n}번 연속 찍으면 이미 ${$("multiPingDeductSec").value || 10}초 지난 상태로 등록됩니다.`;
+    }
+
     function updateRoiSummaries() {
       const chat = readRoiFromForm();
       const tip = readTooltipRoiFromForm();
+      const grid = readGridRoiFromForm();
       const chatEl = $("chatRoiSummary");
       const tipEl = $("tipRoiSummary");
+      const gridEl = $("gridRoiSummary");
       if (chatEl) chatEl.textContent = `X ${chat.xPct}% · Y ${chat.yPct}% · ${chat.wPct}% × ${chat.hPct}%`;
       if (tipEl) tipEl.textContent = `X ${tip.xPct}% · Y ${tip.yPct}% · ${tip.wPct}% × ${tip.hPct}%`;
+      if (gridEl) gridEl.textContent = `X ${grid.xPct}% · Y ${grid.yPct}% · ${grid.wPct}% × ${grid.hPct}%`;
     }
 
     function readRoiFromForm() {
@@ -1635,11 +1867,35 @@
       };
     }
 
+    function readGridRoiFromForm() {
+      return {
+        xPct: Number($("gridRoiX").value || 58),
+        yPct: Number($("gridRoiY").value || 30),
+        wPct: Number($("gridRoiW").value || 4),
+        hPct: Number($("gridRoiH").value || 36)
+      };
+    }
+
     async function runDragPickRoi(kind) {
       const isTooltip = kind === "tooltip";
-      const label = isTooltip ? "스펠 쿨 툴팁 영역 선택" : "채팅창 영역 선택";
-      const initialRoi = isTooltip ? readTooltipRoiFromForm() : readRoiFromForm();
-      const res = await window.overlayAPI.pickRoiRegion({ label, initialRoi });
+      const isGrid = kind === "grid";
+      const label = isTooltip
+        ? "스펠 쿨 툴팁 영역 선택"
+        : isGrid
+          ? "Tab 적 스펠 5×2 영역 선택"
+          : "채팅창 영역 선택";
+      const initialRoi = isTooltip
+        ? readTooltipRoiFromForm()
+        : isGrid
+          ? readGridRoiFromForm()
+          : readRoiFromForm();
+      // Tooltip and Tab Spell Grid start in pass-through Prepare Mode so user can hold Tab + hover in LoL, then press Space/F9 to freeze!
+      const res = await window.overlayAPI.pickRoiRegion({
+        label,
+        initialRoi,
+        prepareMode: isTooltip || isGrid,
+        gridMode: isGrid ? "5x2" : ""
+      });
       if (!res?.ok || !res.roi) return;
 
       if (isTooltip) {
@@ -1651,9 +1907,20 @@
         if (res.preview?.jpegBase64) {
           $("tooltipPreviewBox").classList.add("visible");
           $("tooltipPreviewImg").src = `data:image/jpeg;base64,${res.preview.jpegBase64}`;
-          $("tooltipPreviewResult").textContent = `드래그 영역 캡처 완료 (${res.preview.width}×${res.preview.height})`;
+          $("tooltipPreviewResult").textContent = `고정 화면 영역 선택 완료 (${res.preview.width}×${res.preview.height})`;
         } else {
           await runTooltipRoiPreview();
+        }
+      } else if (isGrid) {
+        $("gridRoiX").value = res.roi.xPct;
+        $("gridRoiY").value = res.roi.yPct;
+        $("gridRoiW").value = res.roi.wPct;
+        $("gridRoiH").value = res.roi.hPct;
+        updateRoiSummaries();
+        if (res.preview?.jpegBase64) {
+          $("gridPreviewBox").classList.add("visible");
+          $("gridPreviewImg").src = `data:image/jpeg;base64,${res.preview.jpegBase64}`;
+          $("gridPreviewResult").textContent = `Tab 5×2 스펠 영역 선택 완료 (${res.preview.width}×${res.preview.height})`;
         }
       } else {
         $("roiX").value = res.roi.xPct;
@@ -1747,6 +2014,7 @@
         openaiApiKey,
         voiceBeep: $("voiceBeep").checked,
         autoCaptureEnabled: $("autoCaptureEnabled").checked,
+        detectionMode: currentDetectionMode,
         autoCaptureVoiceEnabled: false,
         autoCaptureTriggerKeys,
         autoCaptureVisionModel: $("autoCaptureVisionModel").value,
@@ -1754,7 +2022,12 @@
         autoCaptureBackgroundPollSec: Number($("autoCaptureBackgroundPollSec").value || 0),
         autoCaptureRoi: readRoiFromForm(),
         cosmicTooltipEnabled: $("cosmicTooltipEnabled").checked,
-        cosmicTooltipRoi: readTooltipRoiFromForm()
+        cosmicTooltipRoi: readTooltipRoiFromForm(),
+        multiPingEnabled: $("multiPingEnabled").checked,
+        multiPingCount: Number($("multiPingCount").value || 2),
+        multiPingWindowSec: Number($("multiPingWindowSec").value || 5),
+        multiPingDeductSec: Number($("multiPingDeductSec").value ?? 10),
+        freeTabSpellGridRoi: readGridRoiFromForm()
       };
 
       const res = await window.overlayAPI.saveSettings(payload);
