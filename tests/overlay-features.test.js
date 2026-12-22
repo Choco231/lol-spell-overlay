@@ -874,8 +874,9 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
   assert.equal(visionCalls, 0);
   // AI mode multiPingCount clamps minimum to 2 so single click ALWAYS requires explicit '사용'
   assert.equal(sanitizeSettings({ multiPingCount: 1 }).multiPingCount, 2);
+  assert.equal(sanitizeSettings({}).multiPingWindowSec, 5);
   assert.equal(sanitizeSettings({}).freeClickCount, 2);
-  assert.equal(sanitizeSettings({}).freeClickWindowSec, 3);
+  assert.equal(sanitizeSettings({}).freeClickWindowSec, 5);
   assert.equal(sanitizeSettings({}).freeClickDeductSec, 3);
   mgr.stopAll();
 

@@ -827,7 +827,7 @@
       <!-- AI 모드 전용: 1번 찍으면 '사용' 필수, 조건 만족 시 '사용' 없이도 반영 -->
       <div class="inline-rule" id="aiMultiPingRow">
         <label class="check" style="margin-right: 4px;"><input type="checkbox" id="multiPingEnabled"> '사용' 없어도</label>
-        <input type="number" id="multiPingWindowSec" min="1" max="30" value="3">
+        <input type="number" id="multiPingWindowSec" min="1" max="30" value="5">
         <span>초 이내</span>
         <select id="multiPingCount">
           <option value="2">2번 연속</option>
@@ -838,13 +838,13 @@
         <span>찍으면 사용 · 쿨</span>
         <input type="number" id="multiPingDeductSec" min="0" max="60" value="10">
         <span>초 진행</span>
-        <span class="muted-note" id="aiMultiPingHint">1번 찍을 때는 채팅에 '사용'이 있어야 반영되며, 3초 이내 2번 연속 찍으면 '사용' 없이도 10초 진행된 상태로 반영됩니다.</span>
+        <span class="muted-note" id="aiMultiPingHint">1번 찍을 때는 채팅에 '사용'이 있어야 반영되며, 5초 이내 2번 연속 찍으면 '사용' 없이도 10초 진행된 상태로 반영됩니다.</span>
       </div>
 
-      <!-- 무료 모드 전용: n번 클릭 시 반영 (기본 3초 내 2번 · 쿨 3초 진행) -->
+      <!-- 무료 모드 전용: n번 클릭 시 반영 (기본 5초 내 2번 · 쿨 3초 진행) -->
       <div class="inline-rule view-hidden" id="freeClickRuleRow">
         <span style="font-weight: 600;">Tab 클릭 판정:</span>
-        <input type="number" id="freeClickWindowSec" min="1" max="30" value="3">
+        <input type="number" id="freeClickWindowSec" min="1" max="30" value="5">
         <span>초 이내</span>
         <select id="freeClickCount">
           <option value="1">1번 (즉시)</option>
@@ -856,7 +856,7 @@
         <span>찍으면 반영 · 쿨</span>
         <input type="number" id="freeClickDeductSec" min="0" max="60" value="3">
         <span>초 진행</span>
-        <span class="muted-note" id="freeClickHint">같은 스펠을 3초 이내 2번 연속 클릭하면 3초 진행된 상태로 바로 반영됩니다. (1번 선택 시 즉시 적용)</span>
+        <span class="muted-note" id="freeClickHint">같은 스펠을 5초 이내 2번 연속 클릭하면 3초 진행된 상태로 바로 반영됩니다. (1번 선택 시 즉시 적용)</span>
       </div>
 
       <!-- AI Vision 전용 설정 (무료 모드 선택 시 자동 숨김) -->
@@ -1926,11 +1926,11 @@
 
       $("multiPingEnabled").checked = settings.multiPingEnabled !== false;
       $("multiPingCount").value = String(Math.max(2, Number(settings.multiPingCount) || 2));
-      $("multiPingWindowSec").value = String(settings.multiPingWindowSec || 3);
+      $("multiPingWindowSec").value = String(settings.multiPingWindowSec || 5);
       $("multiPingDeductSec").value = String(settings.multiPingDeductSec ?? 10);
 
       $("freeClickCount").value = String(settings.freeClickCount || 2);
-      $("freeClickWindowSec").value = String(settings.freeClickWindowSec || 3);
+      $("freeClickWindowSec").value = String(settings.freeClickWindowSec || 5);
       $("freeClickDeductSec").value = String(settings.freeClickDeductSec ?? 3);
 
       setDetectionMode(settings.detectionMode === "free-click" ? "free-click" : "ai-vision");
@@ -1987,7 +1987,7 @@
     function updateMultiPingUI() {
       const aiEnabled = $("multiPingEnabled").checked;
       const aiN = Math.max(2, Number($("multiPingCount").value || 2));
-      const aiW = $("multiPingWindowSec").value || 3;
+      const aiW = $("multiPingWindowSec").value || 5;
       const aiD = $("multiPingDeductSec").value ?? 10;
       $("multiPingCount").disabled = !aiEnabled;
       $("multiPingWindowSec").disabled = !aiEnabled;
@@ -1998,7 +1998,7 @@
 
       const freeN = Number($("freeClickCount").value || 2);
       const freeSingle = freeN <= 1;
-      const freeW = $("freeClickWindowSec").value || 3;
+      const freeW = $("freeClickWindowSec").value || 5;
       const freeD = $("freeClickDeductSec").value ?? 3;
       $("freeClickWindowSec").disabled = freeSingle;
       $("freeClickDeductSec").disabled = freeSingle;
@@ -2219,10 +2219,10 @@
         cosmicTooltipRoi: readTooltipRoiFromForm(),
         multiPingEnabled: $("multiPingEnabled").checked,
         multiPingCount: Math.max(2, Number($("multiPingCount").value || 2)),
-        multiPingWindowSec: Number($("multiPingWindowSec").value || 3),
+        multiPingWindowSec: Number($("multiPingWindowSec").value || 5),
         multiPingDeductSec: Number($("multiPingDeductSec").value ?? 10),
         freeClickCount: Number($("freeClickCount").value || 2),
-        freeClickWindowSec: Number($("freeClickWindowSec").value || 3),
+        freeClickWindowSec: Number($("freeClickWindowSec").value || 5),
         freeClickDeductSec: Number($("freeClickDeductSec").value ?? 3),
         freeTabSpellGridRoi: readGridRoiFromForm(),
         freeTabSpellGapRatio: readGapRatioFromForm()
