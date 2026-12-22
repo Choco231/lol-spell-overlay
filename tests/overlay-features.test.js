@@ -728,13 +728,20 @@ test("local-cosmic-ocr resolves Cosmic Insight from tooltip cooldown + chat cham
   });
   assert.equal(rFallback.status, "fallback");
 
-  // 3) Integration with autoCaptureManager: local OCR resolves Cosmic immediately and does NOT attach Image 2 to Vision!
+  // 3) Integration with autoCaptureManager (AI Mode):
+  //    - 0-10m: local OCR resolves Cosmic immediately and does NOT attach Image 2 to Vision!
+  //    - >10m (e.g. 15:00): local OCR STILL runs at 0 KRW to catch ADC slot-7 Ionian boots (273s) without attaching Image 2 to Vision!
   let visionSawTooltipImg = false;
+  let aiGameTime = 90;
+  let aiTipLines = ["점멸", "재사용 대기시간 254초"];
+  let aiChatLines = ["01:30 초코타코 (녹턴): 오리아나 - 점멸"];
   const emitted = [];
   const mgr = createAutoCaptureManager({
     captureDelayMs: 20,
     getSettings: () => ({
+      liveClientEnabled: true,
       autoCaptureEnabled: true,
+      detectionMode: "ai-vision",
       autoCaptureRoi: { xPct: 0, yPct: 54, wPct: 36, hPct: 36 },
       cosmicTooltipEnabled: true,
       cosmicTooltipMaxGameSec: 600,
@@ -743,7 +750,7 @@ test("local-cosmic-ocr resolves Cosmic Insight from tooltip cooldown + chat cham
     getLiveState: () => ({
       connected: true,
       isAram: false,
-      gameTime: 90,
+      gameTime: aiGameTime,
       fetchedAt: Date.now(),
       lanes,
       allies: [{ championName: "녹턴" }]
@@ -756,9 +763,7 @@ test("local-cosmic-ocr resolves Cosmic Insight from tooltip cooldown + chat cham
       }),
       ocrBase64: async b64 => ({
         available: true,
-        lines: b64 === "TIP_IMG"
-          ? ["점멸", "재사용 대기시간 254초"]
-          : ["01:30 초코타코 (녹턴): 오리아나 - 점멸"]
+        lines: b64 === "TIP_IMG" ? aiTipLines : aiChatLines
       }),
       warmUp: async () => {},
       resetDiff: async () => {}
@@ -775,8 +780,28 @@ test("local-cosmic-ocr resolves Cosmic Insight from tooltip cooldown + chat cham
   assert.equal(visionSawTooltipImg, false);
   assert.equal(emitted.length, 1);
   assert.equal(emitted[0].source, "local-ocr");
-  assert.equal(emitted[0].cosmicUpdates[0].laneIndex, 2);
-  assert.equal(emitted[0].cosmicUpdates[0].hasCosmic, true);
+  assert.equal(emitted[0].modifierUpdates[0].laneIndex, 2);
+  assert.equal(emitted[0].modifierUpdates[0].hasCosmic, true);
+
+  // At 15:00 (>10m), ADC Jinx bought Ionian boots in hidden slot 7 (Live API still reports ionian:false):
+  // Local OCR reads 273s Flash -> catches ADC ionian=true at 0 KRW and STILL never attaches Image 2 to Vision!
+  aiGameTime = 900;
+  aiTipLines = ["점멸", "재사용 대기시간 273초"];
+  aiChatLines = ["15:00 초코타코 (녹턴): 징크스 - 점멸 사용"];
+  mgr.trigger("Tab+MouseLeft");
+  await new Promise(r => setTimeout(r, 70));
+  assert.equal(visionSawTooltipImg, false);
+  assert.equal(emitted.length, 2);
+  assert.equal(emitted[1].source, "local-ocr");
+  assert.equal(emitted[1].modifierUpdates[0].laneIndex, 3);
+  assert.equal(emitted[1].modifierUpdates[0].ionian, true);
+  assert.equal(emitted[1].modifierUpdates[0].hasCosmic, false);
+
+  // Even if OCR fails after 10m (>600s), paid Vision AI must NEVER receive Image 2!
+  aiTipLines = ["알수없음"];
+  mgr.trigger("Tab+MouseLeft");
+  await new Promise(r => setTimeout(r, 70));
+  assert.equal(visionSawTooltipImg, false);
   mgr.stopAll();
 });
 

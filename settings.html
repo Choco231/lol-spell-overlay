@@ -1950,12 +1950,10 @@
       $("cosmicTooltipLabelText").textContent = isFree
         ? "Tab 스펠 쿨 툴팁으로 우통·쿨감신·강화텔 자동 판별 (로컬 OCR 0원 · 전 구간)"
         : (liveOn
-            ? "게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (영감 트리만 · 로컬 OCR 0원)"
-            : "게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (라이엇 API 꺼짐 · 우통 셀프 설정)");
+            ? "Tab 툴팁으로 우통(0~10분)·쿨감신(원딜 퀘스트 포함)·강화텔 자동 판별 (로컬 OCR 0원)"
+            : "Tab 툴팁으로 우통·쿨감신·강화텔 자동 판별 (라이엇 API 꺼짐 · 셀프 설정)");
       if ($("tipRoiTitle")) {
-        $("tipRoiTitle").textContent = isFree
-          ? "스펠 쿨 툴팁 영역 (우통·쿨감신·강화텔 판별용)"
-          : "스펠 쿨 툴팁 영역 (0~10분 우통 판별용)";
+        $("tipRoiTitle").textContent = "스펠 쿨 툴팁 영역 (우통·쿨감신·강화텔 판별용)";
       }
 
       $("closeOnAram").disabled = !liveOn;
