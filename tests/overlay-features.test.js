@@ -17,6 +17,12 @@ const {
   inferCosmicFromCooldown
 } = require("../lib/vision-analyzer");
 const { createAutoCaptureDeduplicator, createAutoCaptureManager } = require("../lib/auto-capture-manager");
+const {
+  parseTooltipOcr,
+  extractChatMessageBody,
+  matchLastPingedEnemyFromChatOcr,
+  resolveLocalCosmicFromOcr
+} = require("../lib/local-cosmic-ocr");
 
 test("resolveSpellInfo handles standard, Korean, and upgraded spells", () => {
   assert.deepEqual(
@@ -622,5 +628,147 @@ test("tooltip cooldown parser and Cosmic Insight inference verify Inspiration la
   mgr.trigger("Tab+MouseLeft");
   await new Promise(r => setTimeout(r, 60));
   assert.equal(tooltipCaptures, 1);
+  mgr.stopAll();
+});
+
+test("local-cosmic-ocr resolves Cosmic Insight from tooltip cooldown + chat champion OCR and skips Image 2 on Vision", async () => {
+  // 1) Tooltip OCR parsing (ignores small duration like 3초, extracts 254초 / 203초 / 4분 14초)
+  const t1 = parseTooltipOcr(["점멸", "짧은 거리를 순간이동합니다.", "재사용 대기시간 254초"]);
+  assert.equal(t1.spellId, "SummonerFlash");
+  assert.equal(t1.observedCooldownSec, 254);
+
+  const t2 = parseTooltipOcr(["탈진", "3초 동안 이동 속도를 40% 늦춥니다.", "재사용 대기시간 203초"]);
+  assert.equal(t2.spellId, "SummonerExhaust");
+  assert.equal(t2.observedCooldownSec, 203);
+
+  const t3 = parseTooltipOcr(["점멸", "4분 14초"]);
+  assert.equal(t3.observedCooldownSec, 254);
+
+  assert.equal(parseTooltipOcr(["점멸", "3초 동안 이동 속도 증가"]), null);
+
+  // 2) Strips ally sender "(녹턴):" so ally champion never collides with enemy roster
+  assert.equal(
+    extractChatMessageBody("00:34 초코타코 (녹턴): 문도 박사 님이 점멸 사용"),
+    "문도 박사 님이 점멸 사용"
+  );
+
+  const lanes = [
+    { laneIndex: 0, present: true, championName: "문도 박사", championKey: "DrMundo", hasInspiration: false, exactCosmic: null },
+    { laneIndex: 1, present: true, championName: "리 신", championKey: "LeeSin", hasInspiration: false, exactCosmic: null },
+    { laneIndex: 2, present: true, championName: "오리아나", championKey: "Orianna", hasInspiration: true, exactCosmic: null },
+    { laneIndex: 3, present: true, championName: "징크스", championKey: "Jinx", hasInspiration: false, exactCosmic: null },
+    { laneIndex: 4, present: true, championName: "노틸러스", championKey: "Nautilus", hasInspiration: true, exactCosmic: null }
+  ];
+
+  // Fuzzy OCR typo ("오리이나") still matches MID Orianna and confirms Cosmic ON (254s)
+  const rMidOn = resolveLocalCosmicFromOcr({
+    tooltipLines: ["점멸", "재사용 대기시간 254초"],
+    chatLines: ["01:12 초코타코 (녹턴): 오리이나 - 점멸"],
+    lanes
+  });
+  assert.equal(rMidOn.status, "resolved");
+  assert.equal(rMidOn.cosmicUpdate.laneIndex, 2);
+  assert.equal(rMidOn.cosmicUpdate.hasCosmic, true);
+
+  // Inspiration enemy with 240s Exhaust -> Cosmic OFF confirmed!
+  const rSupOff = resolveLocalCosmicFromOcr({
+    tooltipLines: ["탈진", "3초 동안 둔화", "240초"],
+    chatLines: ["01:20 초코타코 (녹턴): 노틸러스 - 탈진"],
+    lanes
+  });
+  assert.equal(rSupOff.status, "resolved");
+  assert.equal(rSupOff.cosmicUpdate.laneIndex, 4);
+  assert.equal(rSupOff.cosmicUpdate.hasCosmic, false);
+
+  // Non-Inspiration TOP Flash (300s) -> skip-non-inspiration (does NOT misattribute to MID!)
+  const rTopSkip = resolveLocalCosmicFromOcr({
+    tooltipLines: ["점멸", "300초"],
+    chatLines: ["01:25 초코타코 (녹턴): 문도 막사 님이 점멸 사용"],
+    lanes
+  });
+  assert.equal(rTopSkip.status, "skip-non-inspiration");
+
+  // Ready-spell check WITHOUT chat line: unique positive Cosmic (203s Exhaust -> ONLY SUP has Inspiration + Exhaust) resolves!
+  const lanesWithSpells = [
+    { laneIndex: 0, present: true, championName: "문도 박사", championKey: "DrMundo", spells: ["SummonerFlash", "SummonerHaste"], hasInspiration: false, exactCosmic: null },
+    { laneIndex: 1, present: true, championName: "리 신", championKey: "LeeSin", spells: ["SummonerFlash", "TopQuestTeleport"], hasInspiration: false, exactCosmic: null },
+    { laneIndex: 2, present: true, championName: "오리아나", championKey: "Orianna", spells: ["SummonerFlash", "SummonerTeleport"], hasInspiration: true, exactCosmic: null },
+    { laneIndex: 3, present: true, championName: "징크스", championKey: "Jinx", spells: ["SummonerFlash", "SummonerHeal"], hasInspiration: false, exactCosmic: null },
+    { laneIndex: 4, present: true, championName: "노틸러스", championKey: "Nautilus", spells: ["SummonerFlash", "SummonerExhaust"], hasInspiration: true, exactCosmic: null }
+  ];
+  const rNoChatPositive = resolveLocalCosmicFromOcr({
+    tooltipLines: ["탈진", "재사용 대기시간 203초"],
+    chatLines: [],
+    lanes: lanesWithSpells
+  });
+  assert.equal(rNoChatPositive.status, "resolved");
+  assert.equal(rNoChatPositive.cosmicUpdate.laneIndex, 4);
+  assert.equal(rNoChatPositive.cosmicUpdate.hasCosmic, true);
+
+  // Ready-spell check WITHOUT chat line for NEGATIVE 300s must NOT guess (could be non-Inspiration TOP!)
+  const rNoChatNegative = resolveLocalCosmicFromOcr({
+    tooltipLines: ["점멸", "재사용 대기시간 300초"],
+    chatLines: [],
+    lanes: lanesWithSpells
+  });
+  assert.equal(rNoChatNegative.status, "fallback");
+
+  // Unreadable OCR -> gracefully returns fallback for Vision AI
+  const rFallback = resolveLocalCosmicFromOcr({
+    tooltipLines: ["알수없음"],
+    chatLines: ["01:25 초코타코: 오리아나 - 점멸"],
+    lanes
+  });
+  assert.equal(rFallback.status, "fallback");
+
+  // 3) Integration with autoCaptureManager: local OCR resolves Cosmic immediately and does NOT attach Image 2 to Vision!
+  let visionSawTooltipImg = false;
+  const emitted = [];
+  const mgr = createAutoCaptureManager({
+    captureDelayMs: 20,
+    getSettings: () => ({
+      autoCaptureEnabled: true,
+      autoCaptureRoi: { xPct: 0, yPct: 54, wPct: 36, hPct: 36 },
+      cosmicTooltipEnabled: true,
+      cosmicTooltipMaxGameSec: 600,
+      cosmicTooltipRoi: { xPct: 68, yPct: 48, wPct: 32, hPct: 36 }
+    }),
+    getLiveState: () => ({
+      connected: true,
+      isAram: false,
+      gameTime: 90,
+      fetchedAt: Date.now(),
+      lanes,
+      allies: [{ championName: "녹턴" }]
+    }),
+    captureWorker: {
+      captureRoi: async roi => ({
+        changed: true,
+        jpegBase64: roi.xPct === 68 ? "TIP_IMG" : "CHAT_IMG",
+        capturedAt: Date.now()
+      }),
+      ocrBase64: async b64 => ({
+        available: true,
+        lines: b64 === "TIP_IMG"
+          ? ["점멸", "재사용 대기시간 254초"]
+          : ["01:30 초코타코 (녹턴): 오리아나 - 점멸"]
+      }),
+      warmUp: async () => {},
+      resetDiff: async () => {}
+    },
+    analyzeFn: async ({ tooltipJpegBase64 }) => {
+      if (tooltipJpegBase64) visionSawTooltipImg = true;
+      return { model: "mock", rawText: "-", events: [], cosmicUpdates: [] };
+    },
+    onCommandsDetected: payload => emitted.push(payload)
+  });
+
+  mgr.trigger("Tab+MouseLeft");
+  await new Promise(r => setTimeout(r, 70));
+  assert.equal(visionSawTooltipImg, false);
+  assert.equal(emitted.length, 1);
+  assert.equal(emitted[0].source, "local-ocr");
+  assert.equal(emitted[0].cosmicUpdates[0].laneIndex, 2);
+  assert.equal(emitted[0].cosmicUpdates[0].hasCosmic, true);
   mgr.stopAll();
 });
