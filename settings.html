@@ -818,13 +818,12 @@
         <label class="check"><input type="checkbox" id="cosmicTooltipEnabled"> 게임 초반(0~10분) 스펠 쿨 툴팁으로 우통 자동 판별 (영감 트리만 · 로컬 OCR 0원)</label>
       </div>
 
-      <div class="inline-rule" id="multiPingRow">
-        <label class="check" id="multiPingToggleWrap" style="margin-right: 4px;"><input type="checkbox" id="multiPingEnabled"> '사용' 없는 일반 핑도</label>
-        <span id="freePingPrefix" class="view-hidden" style="font-weight: 600;">Tab 스펠 클릭 판정:</span>
-        <input type="number" id="multiPingWindowSec" min="1" max="30" value="5">
-        <span id="multiPingWindowLabel">초 이내</span>
+      <!-- AI 모드 전용: 1번 찍으면 '사용' 필수, 조건 만족 시 '사용' 없이도 반영 -->
+      <div class="inline-rule" id="aiMultiPingRow">
+        <label class="check" style="margin-right: 4px;"><input type="checkbox" id="multiPingEnabled"> '사용' 없어도</label>
+        <input type="number" id="multiPingWindowSec" min="1" max="30" value="3">
+        <span>초 이내</span>
         <select id="multiPingCount">
-          <option value="1">1번 (즉시)</option>
           <option value="2">2번 연속</option>
           <option value="3">3번 연속</option>
           <option value="4">4번 연속</option>
@@ -832,8 +831,26 @@
         </select>
         <span>찍으면 사용 · 쿨</span>
         <input type="number" id="multiPingDeductSec" min="0" max="60" value="10">
-        <span>초 진행 적용</span>
-        <span class="muted-note" id="multiPingHint">예: 같은 스펠을 5초 이내 2번 연달아 찍으면 이미 10초 지난 상태로 자동 등록됩니다. (1번 선택 시 시간 제한·보정 없음)</span>
+        <span>초 진행</span>
+        <span class="muted-note" id="aiMultiPingHint">1번 찍을 때는 채팅에 '사용'이 있어야 반영되며, 3초 이내 2번 연속 찍으면 '사용' 없이도 10초 진행된 상태로 반영됩니다.</span>
+      </div>
+
+      <!-- 무료 모드 전용: n번 클릭 시 반영 (기본 3초 내 2번 · 쿨 3초 진행) -->
+      <div class="inline-rule view-hidden" id="freeClickRuleRow">
+        <span style="font-weight: 600;">Tab 클릭 판정:</span>
+        <input type="number" id="freeClickWindowSec" min="1" max="30" value="3">
+        <span>초 이내</span>
+        <select id="freeClickCount">
+          <option value="1">1번 (즉시)</option>
+          <option value="2">2번 연속</option>
+          <option value="3">3번 연속</option>
+          <option value="4">4번 연속</option>
+          <option value="5">5번 연속</option>
+        </select>
+        <span>찍으면 반영 · 쿨</span>
+        <input type="number" id="freeClickDeductSec" min="0" max="60" value="3">
+        <span>초 진행</span>
+        <span class="muted-note" id="freeClickHint">같은 스펠을 3초 이내 2번 연속 클릭하면 3초 진행된 상태로 바로 반영됩니다. (1번 선택 시 즉시 적용)</span>
       </div>
 
       <!-- AI Vision 전용 설정 (무료 모드 선택 시 자동 숨김) -->
@@ -1708,6 +1725,9 @@
       $("multiPingCount").addEventListener("change", updateMultiPingUI);
       $("multiPingWindowSec").addEventListener("input", updateMultiPingUI);
       $("multiPingDeductSec").addEventListener("input", updateMultiPingUI);
+      $("freeClickCount").addEventListener("change", updateMultiPingUI);
+      $("freeClickWindowSec").addEventListener("input", updateMultiPingUI);
+      $("freeClickDeductSec").addEventListener("input", updateMultiPingUI);
       $("pickGridRoiBtn").addEventListener("click", () => runDragPickRoi("grid"));
       $("freeTabSpellGapSlider").addEventListener("input", () => {
         updateGapPreviewVisual();
@@ -1894,9 +1914,13 @@
       updateGapPreviewVisual();
 
       $("multiPingEnabled").checked = settings.multiPingEnabled !== false;
-      $("multiPingCount").value = String(settings.multiPingCount || 2);
-      $("multiPingWindowSec").value = String(settings.multiPingWindowSec || 5);
+      $("multiPingCount").value = String(Math.max(2, Number(settings.multiPingCount) || 2));
+      $("multiPingWindowSec").value = String(settings.multiPingWindowSec || 3);
       $("multiPingDeductSec").value = String(settings.multiPingDeductSec ?? 10);
+
+      $("freeClickCount").value = String(settings.freeClickCount || 2);
+      $("freeClickWindowSec").value = String(settings.freeClickWindowSec || 3);
+      $("freeClickDeductSec").value = String(settings.freeClickDeductSec ?? 3);
 
       setDetectionMode(settings.detectionMode === "free-click" ? "free-click" : "ai-vision");
       updateHotkeyButtons();
@@ -1915,8 +1939,8 @@
       $("freeModeBadge").classList.toggle("view-hidden", !isFree);
       $("chatRoiBasicWrap").classList.toggle("view-hidden", isFree);
       $("gridRoiBasicWrap").classList.toggle("view-hidden", !isFree);
-      $("multiPingToggleWrap").classList.toggle("view-hidden", isFree);
-      $("freePingPrefix").classList.toggle("view-hidden", !isFree);
+      $("aiMultiPingRow").classList.toggle("view-hidden", isFree);
+      $("freeClickRuleRow").classList.toggle("view-hidden", !isFree);
       $("autoCaptureEnabledLabel").textContent = isFree
         ? "Tab+좌클릭 위치로 적 스펠 자동 기록 사용 (무료 · API 키 불필요)"
         : "스펠 핑(Tab+좌클릭) 시 채팅창 스샷으로 적 스펠 자동 기록 사용";
@@ -1924,18 +1948,26 @@
     }
 
     function updateMultiPingUI() {
-      const isFree = currentDetectionMode === "free-click";
-      const enabled = isFree || $("multiPingEnabled").checked;
-      const n = Number($("multiPingCount").value || 2);
-      const isSingle = n <= 1;
-      $("multiPingCount").disabled = !enabled;
-      $("multiPingWindowSec").disabled = !enabled || isSingle;
-      $("multiPingDeductSec").disabled = !enabled || isSingle;
-      $("multiPingHint").textContent = isSingle
-        ? (isFree
-            ? "1번 클릭 선택: Tab 적 스펠을 1번만 클릭해도 즉시 쿨타임이 시작됩니다. (시간 제한·보정 없음)"
-            : "1번 선택: '사용'이 없는 일반 핑도 1번만 찍히면 즉시 등록됩니다. (시간 제한·보정 없음)")
-        : `같은 스펠을 ${$("multiPingWindowSec").value || 5}초 이내 ${n}번 연속 찍으면 이미 ${$("multiPingDeductSec").value || 10}초 지난 상태로 등록됩니다.`;
+      const aiEnabled = $("multiPingEnabled").checked;
+      const aiN = Math.max(2, Number($("multiPingCount").value || 2));
+      const aiW = $("multiPingWindowSec").value || 3;
+      const aiD = $("multiPingDeductSec").value ?? 10;
+      $("multiPingCount").disabled = !aiEnabled;
+      $("multiPingWindowSec").disabled = !aiEnabled;
+      $("multiPingDeductSec").disabled = !aiEnabled;
+      $("aiMultiPingHint").textContent = aiEnabled
+        ? `1번 찍을 때는 채팅에 '사용'이 있어야 반영되며, ${aiW}초 이내 ${aiN}번 연속 찍으면 '사용' 없이도 ${aiD}초 진행된 상태로 반영됩니다.`
+        : "꺼짐: 채팅창에 '사용' 문구가 있는 스펠만 반영합니다.";
+
+      const freeN = Number($("freeClickCount").value || 2);
+      const freeSingle = freeN <= 1;
+      const freeW = $("freeClickWindowSec").value || 3;
+      const freeD = $("freeClickDeductSec").value ?? 3;
+      $("freeClickWindowSec").disabled = freeSingle;
+      $("freeClickDeductSec").disabled = freeSingle;
+      $("freeClickHint").textContent = freeSingle
+        ? "1번 (즉시) 선택: Tab 적 스펠을 1번만 클릭해도 지연 없이 즉시 반영됩니다."
+        : `같은 스펠을 ${freeW}초 이내 ${freeN}번 연속 클릭하면 ${freeD}초 진행된 상태로 바로 반영됩니다.`;
     }
 
     function readGapRatioFromForm() {
@@ -2149,9 +2181,12 @@
         cosmicTooltipEnabled: $("cosmicTooltipEnabled").checked,
         cosmicTooltipRoi: readTooltipRoiFromForm(),
         multiPingEnabled: $("multiPingEnabled").checked,
-        multiPingCount: Number($("multiPingCount").value || 2),
-        multiPingWindowSec: Number($("multiPingWindowSec").value || 5),
+        multiPingCount: Math.max(2, Number($("multiPingCount").value || 2)),
+        multiPingWindowSec: Number($("multiPingWindowSec").value || 3),
         multiPingDeductSec: Number($("multiPingDeductSec").value ?? 10),
+        freeClickCount: Number($("freeClickCount").value || 2),
+        freeClickWindowSec: Number($("freeClickWindowSec").value || 3),
+        freeClickDeductSec: Number($("freeClickDeductSec").value ?? 3),
         freeTabSpellGridRoi: readGridRoiFromForm(),
         freeTabSpellGapRatio: readGapRatioFromForm()
       };

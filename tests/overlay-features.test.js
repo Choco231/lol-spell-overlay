@@ -834,16 +834,16 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
   // Outside grid -> null
   assert.equal(resolveFreeClickSpell({ xPct: 10, yPct: 31.5 }, gridRoi, lanes), null);
 
-  // 4) Free Click mode end-to-end: 0 Vision API calls, supports n=1 instant & n=2 multi-click + 10s deduct!
+  // 4) Free Click mode end-to-end: 0 Vision API calls, supports n=2 (3s window, 3s deduct) & n=1 instant!
   let visionCalls = 0;
   let modeSettings = {
     autoCaptureEnabled: true,
     detectionMode: "free-click",
     freeTabSpellGridRoi: gridRoi,
     cosmicTooltipEnabled: false,
-    multiPingCount: 2,
-    multiPingWindowSec: 5,
-    multiPingDeductSec: 10
+    freeClickCount: 2,
+    freeClickWindowSec: 3,
+    freeClickDeductSec: 3
   };
   const emitted = [];
   const mgr = createAutoCaptureManager({
@@ -854,7 +854,7 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
     onCommandsDetected: payload => emitted.push(payload)
   });
 
-  // n=2: 1st click on MID Flash (y=48.5%) -> no emit yet; 2nd click -> emits with 10s deduct!
+  // n=2: 1st click on MID Flash (y=48.5%) -> no emit yet; 2nd click -> emits with 3s deduct!
   mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 48.5 } });
   assert.equal(emitted.length, 0);
   mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 48.5 } });
@@ -862,15 +862,20 @@ test("repeated non-'사용' pings (n times within m sec) trigger with 10s deduct
   assert.equal(emitted[0].source, "free-click");
   assert.equal(emitted[0].commands[0].laneIndex, 2);
   assert.equal(emitted[0].commands[0].spellId, "SummonerFlash");
-  assert.ok(Date.now() - emitted[0].commands[0].startedAtMs >= 9500);
+  assert.ok(Date.now() - emitted[0].commands[0].startedAtMs >= 2500);
 
   // Switch to n=1: 1 click on SUP Exhaust (y=68.5%) -> instant emit with ~0s deduct!
-  modeSettings = { ...modeSettings, multiPingCount: 1 };
+  modeSettings = { ...modeSettings, freeClickCount: 1 };
   mgr.trigger("Tab+MouseLeft", { cursor: { xPct: 60, yPct: 68.5 } });
   assert.equal(emitted.length, 2);
   assert.equal(emitted[1].commands[0].laneIndex, 4);
   assert.equal(emitted[1].commands[0].spellId, "SummonerExhaust");
   assert.ok(Date.now() - emitted[1].commands[0].startedAtMs < 2000);
   assert.equal(visionCalls, 0);
+  // AI mode multiPingCount clamps minimum to 2 so single click ALWAYS requires explicit '사용'
+  assert.equal(sanitizeSettings({ multiPingCount: 1 }).multiPingCount, 2);
+  assert.equal(sanitizeSettings({}).freeClickCount, 2);
+  assert.equal(sanitizeSettings({}).freeClickWindowSec, 3);
+  assert.equal(sanitizeSettings({}).freeClickDeductSec, 3);
   mgr.stopAll();
 });
